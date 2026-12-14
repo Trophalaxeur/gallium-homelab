@@ -185,10 +185,12 @@ cozytouch_repo: "https://github.com/gduteil/cozytouch.git"
 cozytouch_version: "main@63db34b"   # for humans only (tag once a stable one exists)
 cozytouch_commit: "63db34bd4cbb86c79a45c7078d3e3fa309a62825"
 # Community SolarEdge Modbus integration — SE6000H inverter + SE-MTR-3Y meter,
-# read locally over Modbus TCP (solaredge_ip:1502). Pinned by full commit SHA,
-# same reasoning as Cozytouch. The tag is lightweight: its SHA is the commit.
-# Bump = new SHA + redeploy; read the release notes first. See
-# docs/home-assistant.md, "SolarEdge inverter".
+# read locally over Modbus TCP (solaredge_ip:1502). Candidate under evaluation
+# against the core solaredge_modbus integration (docs/solaredge-integration-plan.md,
+# Phase 2 window B): if core wins, drop these variables, the checkout task and
+# the compose mount. Pinned by full commit SHA, same reasoning as Cozytouch.
+# The tag is lightweight: its SHA is the commit. Bump = new SHA + redeploy;
+# read the release notes first.
 solaredge_modbus_repo: "https://github.com/WillCodeForCats/solaredge-modbus-multi.git"
 solaredge_modbus_version: "v4.0.13"   # for humans only
 solaredge_modbus_commit: "54a0c53038f83681f4a951ee1d9e5b9582d10ddf"

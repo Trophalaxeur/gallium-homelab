@@ -44,7 +44,7 @@
   changed_when: false
 
 # Community integrations (Cozytouch, docs/thermor-allure-4-plan.md; SolarEdge
-# Modbus, docs/home-assistant.md) are checked
+# Modbus, docs/solaredge-integration-plan.md) are checked
 # out BEFORE the compose file lands and `docker compose up` runs: the bind-mount
 # source must exist, otherwise Docker creates an empty directory and HA logs
 # "Integration cozytouch not found".
@@ -64,7 +64,8 @@
     force: true
   notify: Restart home assistant
 
-# SolarEdge inverter over local Modbus TCP — docs/home-assistant.md.
+# SolarEdge inverter over local Modbus TCP, candidate for the plan's Phase 2
+# window B (docs/solaredge-integration-plan.md). Removed if core wins.
 - name: Check out the SolarEdge Modbus integration at its pinned commit
   ansible.builtin.git:
     repo: "{{ solaredge_modbus_repo }}"

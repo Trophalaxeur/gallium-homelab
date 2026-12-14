@@ -29,7 +29,7 @@ none of them needs the Supervisor:
 |---|---|---|
 | Thermor Allure 4 towel rail (`LPOM TD1W`, built-in Wi-Fi) | Community integration [gduteil/cozytouch](https://github.com/gduteil/cozytouch), pinned by Ansible — **cloud only**. Not Overkiz: Wi-Fi-native Cozytouch devices live on Atlantic's Magellan API (`apis.groupe-atlantic.com`), which Overkiz does not cover. Local fallback: a fil-pilote module. See [the plan](thermor-allure-4-plan.md) | no |
 | Shelly plugs and switches | local integration, no cloud account | no |
-| SolarEdge SE6000H inverter + SE-MTR-3Y meter (Wi-Fi) | Community integration [WillCodeForCats/solaredge-modbus-multi](https://github.com/WillCodeForCats/solaredge-modbus-multi), pinned by Ansible — **local Modbus TCP**, no cloud. See [SolarEdge inverter](#solaredge-inverter) and [the plan](solaredge-integration-plan.md) | no |
+| SolarEdge SE6000H inverter + SE-MTR-3Y meter (Wi-Fi) | **Under evaluation**: core `solaredge_modbus` vs community [WillCodeForCats/solaredge-modbus-multi](https://github.com/WillCodeForCats/solaredge-modbus-multi) (pinned by Ansible for the comparison) — **local Modbus TCP**, no cloud. See [SolarEdge inverter](#solaredge-inverter) and [the plan](solaredge-integration-plan.md) | no |
 | Wallbox / EV | local API or vendor cloud | no |
 
 The two real costs of Container are priced and accepted:
@@ -131,6 +131,12 @@ coexist as long as their labels differ.
 
 ## SolarEdge inverter
 
+**Under evaluation: no integration is chosen yet.** The
+[integration plan](solaredge-integration-plan.md) compares the core
+`solaredge_modbus` integration and the community `solaredge-modbus-multi`
+one after the other on this inverter (Phase 2), then keeps one. This section
+becomes the final design once that decision is recorded.
+
 | | |
 |---|---|
 | Inverter | SE6000H-RW000BEN4 (HD-Wave, SetApp, single-phase), firmware 0004.0023.0036 |
@@ -150,23 +156,42 @@ Behaviour to know:
 
 - **One Modbus client at a time.** While HA is connected, any other client
   (a test script, a second integration) fails or kicks HA off. Stop HA's
-  integration before debugging by hand.
-- **A firmware update can switch Modbus TCP off again.** If every SolarEdge
-  entity goes unavailable after an update, re-check port 1502 first.
-- **Modbus over Wi-Fi is not officially supported** by SolarEdge. It works
-  here; if it drops regularly, wire the inverter's RJ45 port.
+  integration before debugging by hand. For the same reason there is **no
+  Uptime Kuma TCP check on port 1502**: the probe would take the slot.
+- **A firmware update can switch Modbus TCP off again**, and SolarEdge
+  support can update the firmware remotely. If every SolarEdge entity goes
+  unavailable after an update, re-check port 1502 first.
+- **Modbus over Wi-Fi** is supported since the 2022-09 firmware, but HA's
+  docs warn a future firmware may drop it and recommend Ethernet. The RJ45
+  socket is inside the inverter cover: wiring it is an electrician's job.
 - **Meter sign:** negative power = importing from the grid, positive = exporting.
-- **Power control stays disabled** in the integration options: it writes
-  registers (export limit, curtailment).
+- **Read-only.** Every write entity (power limits, export limit, curtailment)
+  stays disabled, whichever integration runs: some settings go to flash.
 
-Integration setup (UI, stored in `.storage`): *Settings → Devices & services →
-Add → SolarEdge Modbus Multi*, host `solaredge.lan`, port 1502, device id 1,
-one inverter. The meter is detected automatically. Then wire the Energy
-dashboard: solar production = inverter lifetime energy, grid import/export =
-the meter's imported/exported energy.
+What the repository provides: `solaredge-modbus-multi` pinned by SHA
+(`solaredge_modbus_commit`), checked out by the `home-assistant` role and
+bind-mounted read-only, for the plan's Phase 2 window B only. The core
+integration ships with HA. If core wins, the checkout task, the mount and the
+`solaredge_modbus_*` variables are removed.
+
+Setup for the comparison (UI, stored in `.storage`), **one integration at a
+time**: delete the config entry of the previous window before adding the next.
+Both connect to the IP `192.168.1.118`, not to `solaredge.lan`, so polling
+does not depend on AdGuard. `solaredge.lan` is for humans.
+
+- Window A, core: *Settings → Devices & services → Add → SolarEdge Modbus*,
+  port 1502, device id 1. Leave every write entity disabled.
+- Window B, community: *… → Add → SolarEdge Modbus Multi*, port 1502, device
+  id 1, one inverter, **Modbus request timeout 10 s**, polling 10 s, power
+  control off.
+
+The Energy dashboard is wired only after the decision, on
+integration-neutral entity IDs (plan Phase 3), so a later switch of
+integration keeps the history.
 
 Panel-level data from the S440 optimisers is only available from the
-SolarEdge cloud portal (unofficial scraping integration), not done here.
+SolarEdge cloud portal (unofficial scraping integration). It waits for an
+owner check of the portal (plan D8).
 
 ## Networking
 
