@@ -159,18 +159,18 @@ the switch-over.
    ./scripts/mtls-client-cert.sh issue thallium   # same prompts
    ```
 
-   Save `~/.local/share/gallium-mtls/client-ca.key` and its passphrase in
-   LastPass, as the secure note `gallium-mtls-client-ca`. Commit `client-ca.pem`
-   and `client-certs/*.pem` — public halves only. The play refuses to run
+   Save the CA passphrase in LastPass (`gallium-mtls-client-ca`). Commit
+   `secrets/client-ca.key.vault` (infra vault), `client-ca.pem` and
+   `client-certs/*.pem`. The play refuses to run
    without them.
 
-2. **Create the LXC**, from `terraform/`: `terraform plan -out palladium.tfplan`, review, then
-   `terraform apply palladium.tfplan`. No bind-mount, so no root@pam step.
+2. **Create the LXC**: `scripts/tf.sh plan -out palladium.tfplan`, review, then
+   `scripts/tf.sh apply palladium.tfplan`. No bind-mount, so no root@pam step.
 
 3. **Deploy**, from `ansible/`:
 
    ```bash
-   ansible-playbook playbook.yml --limit adguard,palladium,hassium,immich --ask-vault-pass
+   ansible-playbook playbook.yml --limit adguard,palladium,hassium,immich
    ```
 
    adguard for the DNS rewrites, the deploy keypair and the certificate;
@@ -257,15 +257,9 @@ Allowed today: `pixel-8` (Android phone) and `thallium` (Firefox).
    certificate's CN, the `.pem` file name and the label Android shows when an
    app asks for a certificate. One certificate per device, so a loss revokes
    only that one.
-2. **The CA key must be on the machine running the script.** On thallium it is
-   already in `~/.local/share/gallium-mtls/`. Elsewhere, restore it from the
-   LastPass note `gallium-mtls-client-ca`:
-
-   ```bash
-   mkdir -p ~/.local/share/gallium-mtls && chmod 700 ~/.local/share/gallium-mtls
-   $EDITOR ~/.local/share/gallium-mtls/client-ca.key   # paste the PEM from LastPass
-   chmod 600 ~/.local/share/gallium-mtls/client-ca.key
-   ```
+2. **The infra vault key must be on the machine running the script**
+   (`creds get ansible-vault-infra`): the CA key is decrypted on the fly from
+   `secrets/client-ca.key.vault`, never written to disk in clear.
 
 3. **Issue the certificate** from the repo root:
 
@@ -281,7 +275,7 @@ Allowed today: `pixel-8` (Android phone) and `thallium` (Firefox).
    then once merged:
 
    ```bash
-   ansible-playbook playbook.yml --limit palladium --ask-vault-pass
+   ansible-playbook playbook.yml --limit palladium
    ```
 
 5. **Install** `~/.local/share/gallium-mtls/<device>.p12` on the device (next

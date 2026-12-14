@@ -5,37 +5,43 @@
 #   ./scripts/mtls-client-cert.sh ca              # once: create the client CA
 #   ./scripts/mtls-client-cert.sh issue <device>  # once per device (pixel-8, thallium…)
 #
-# Private material stays in $MTLS_DIR (default ~/.local/share/gallium-mtls),
-# never in this repo: the CA key, protected by a passphrase — store both in
-# LastPass — and each device's key and .p12. Only PUBLIC certificates are
-# written into the repo, where the palladium role picks them up.
+# The CA key is committed twice-locked: its own passphrase (LastPass
+# `gallium-mtls-client-ca`) inside the infra vault (secrets/client-ca.key.vault),
+# decrypted on the fly, never written to disk in clear. Device keys and .p12
+# stay in $MTLS_DIR (default ~/.local/share/gallium-mtls), never in this repo.
+# Only PUBLIC certificates are written into the repo, where the palladium role
+# picks them up.
 
 set -euo pipefail
 
 repo_dir=$(cd "$(dirname "$0")/.." && pwd)
 files_dir="$repo_dir/ansible/roles/palladium/files"
 mtls_dir=${MTLS_DIR:-$HOME/.local/share/gallium-mtls}
-ca_key="$mtls_dir/client-ca.key"
+ca_key_vault="$repo_dir/secrets/client-ca.key.vault"
 ca_cert="$files_dir/client-ca.pem"
+vault_id="infra@$repo_dir/scripts/vault-pass-client.sh"
 
 umask 077
 mkdir -p "$mtls_dir"
 
 case "${1:-}" in
   ca)
-    if [[ -e $ca_key ]]; then
-      echo "A client CA already exists: $ca_key" >&2
+    if [[ -e $ca_key_vault ]]; then
+      echo "A client CA already exists: $ca_key_vault" >&2
       exit 1
     fi
+    ca_key_tmp="$mtls_dir/client-ca.key"
     # Prompts for the CA key passphrase. 10 years: rotating the CA means
     # re-issuing every device certificate.
     openssl req -x509 -new -newkey rsa:3072 -sha256 -days 3650 \
-      -keyout "$ca_key" -out "$ca_cert" \
+      -keyout "$ca_key_tmp" -out "$ca_cert" \
       -subj "/CN=gallium client CA" \
       -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
       -addext "keyUsage=critical,keyCertSign,cRLSign"
+    ansible-vault encrypt --vault-id "$vault_id" --output "$ca_key_vault" "$ca_key_tmp"
+    rm -f "$ca_key_tmp"
     chmod 644 "$ca_cert"
-    echo "CA key:  $ca_key  → save it and its passphrase in LastPass"
+    echo "CA key:  $ca_key_vault → commit it; save its passphrase in LastPass"
     echo "CA cert: $ca_cert → commit it"
     ;;
 
@@ -59,7 +65,8 @@ case "${1:-}" in
     openssl req -new -newkey rsa:3072 -noenc -keyout "$key" -out "$csr" \
       -subj "/CN=$device"
     # Prompts for the CA key passphrase. 2 years, then re-issue.
-    openssl x509 -req -in "$csr" -CA "$ca_cert" -CAkey "$ca_key" \
+    openssl x509 -req -in "$csr" -CA "$ca_cert" \
+      -CAkey <(ansible-vault decrypt --output - --vault-id "$vault_id" "$ca_key_vault") \
       -set_serial "0x$(openssl rand -hex 16)" -days 730 -sha256 -out "$cert_tmp" \
       -extfile <(printf '%s\n' \
         "basicConstraints=critical,CA:FALSE" \

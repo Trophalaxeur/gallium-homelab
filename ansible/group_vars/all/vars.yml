@@ -91,7 +91,7 @@ backup_lxc_vmid: 105
 
 # Scaleway Object Storage (bucket bootstrapped by
 # scripts/scaleway-bucket-bootstrap.sh — Object Lock Compliance + SSE-ONE).
-# ⚠️ scaleway_region MUST match SCW_REGION in scripts/.scaleway-credentials.env.
+# ⚠️ scaleway_region MUST match SCW_REGION in secrets/infra.vault.yml (scaleway_admin_env).
 scaleway_bucket: "homelab-photos-backup"
 scaleway_region: "fr-par"
 scaleway_endpoint: "https://s3.fr-par.scw.cloud"

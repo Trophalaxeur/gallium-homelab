@@ -16,16 +16,19 @@ point to that LXC's IP.
 
 ## Ansible and the vault
 
-`group_vars/all/` loads an encrypted vault and `ansible.cfg` configures no vault password, so every
-`ansible-playbook` / `ansible-lint` run that loads variables fails without vault access
-(`Attempting to decrypt but no vault secrets found`).
+Secrets are committed encrypted under two vault IDs, grouped by impact:
+- `apps` — `ansible/group_vars/all/vault.yml`, service secrets deployed on the LXCs. Loaded by every playbook.
+- `infra` — `secrets/` (Proxmox API token, Scaleway bucket-admin key, mTLS client CA key). Never needed by a
+  playbook; read by `scripts/tf.sh`, `scripts/with-scaleway.sh` and `scripts/mtls-client-cert.sh`.
 
-**Always ask the user how to provide vault access before any ansible command.** Do not run one
-blind, and do not guess a flag or path.
+Keys come from `scripts/vault-pass-client.sh` (TPM-sealed `creds` store on thallium, no prompt);
+`ansible/ansible.cfg` sets `vault_identity_list = apps@…`, resolved from the current directory, so
+**run ansible commands from `ansible/`** and no vault flag is needed. Terraform runs through
+`scripts/tf.sh` (injects `TF_VAR_proxmox_api_token`).
 
-- Never read `.vault_pass` or any decrypted vault content (the user decrypts, not Claude).
-- Every ansible command handed to the user must include the vault option (`--ask-vault-pass`, or
-  `--vault-password-file <path>` once the user has said which), never the bare command.
+- Never print, view or decrypt vault content yourself (the user decrypts, not Claude); never read `.vault_pass`.
+- Before running an ansible command, check the vault keys are available (`creds list` shows
+  `ansible-vault-apps`); if not, ask the user.
 - `--syntax-check` and `--check --diff` need the vault too.
 
 ## New VM / LXC checklist
@@ -34,7 +37,7 @@ Each time a new VM or LXC is added to the homelab, apply these steps before cons
 
 1. **AdGuard DNS rewrites** — add `<hostname>.lan` and `<hostname>.flefevre.fr` pointing to the VM IP in `ansible/roles/adguard-home/templates/adguard-home.yaml.j2`, then redeploy AdGuard (`ansible-playbook playbook.yml --limit adguard`).
 2. **inventory.ini** — add the host to the relevant group and to `[homelab:children]`.
-3. **Terraform variables** — add `<vm>_ip` and `<vm>_vmid` to `variables.tf` and `terraform.tfvars.example`.
+3. **Terraform variables** — add `<vm>_ip` and `<vm>_vmid` to `variables.tf` and `terraform.tfvars`.
 4. **group_vars/all/vars.yml** — add `<vm>_ip` for use in templates.
 
 ## Next steps log
