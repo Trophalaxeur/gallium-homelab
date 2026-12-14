@@ -16,7 +16,7 @@ ansible-vault decrypt --output - --vault-id "infra@$repo_dir/scripts/vault-pass-
   python3 -c '
 import sys, yaml
 mode, key = sys.argv[1], sys.argv[2]
-value = yaml.safe_load(sys.stdin)[key]
+value = (yaml.safe_load(sys.stdin) or {}).get(key)
 if mode == "get" and isinstance(value, str):
     sys.stdout.write(value)
 elif mode == "env" and isinstance(value, dict):

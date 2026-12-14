@@ -73,13 +73,13 @@ If `vault.yml` or the ansible-vault password is lost, re-generate everything:
 # 1. Generate a new bcrypt hash
 python3 -c "import bcrypt; print(bcrypt.hashpw(b'YOUR_PASSWORD', bcrypt.gensalt(10)).decode())"
 
-# 2. Write the hash into vault.yml (before encrypting)
-# ansible/group_vars/all/vault.yml:
-#   adguard_admin_password_hash: "$2a$10$..."
-
-# 3. Re-encrypt (from ansible/: the apps vault ID comes from ansible.cfg)
-ansible-vault encrypt --encrypt-vault-id apps group_vars/all/vault.yml
+# 2. Edit the vault in place: plaintext only lives in the editor's temp file, never in the
+#    working tree (vault.yml is tracked). From ansible/, the apps vault ID comes from ansible.cfg.
+cd ansible && ansible-vault edit group_vars/all/vault.yml   # adguard_admin_password_hash: "$2a$10$..."
 ```
+
+If the vault key itself is lost, recreate the file encrypted from the start (never write it in
+clear): `ansible-vault create --encrypt-vault-id apps group_vars/all/vault.yml`.
 
 Then re-run the playbook to apply the new password:
 
