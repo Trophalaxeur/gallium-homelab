@@ -30,7 +30,10 @@ smtp_from: "neon@flefevre.fr"
 neon_admin_email: "admin@flefevre.fr"
 # Admin SSH public key: thallium's TPM-bound key (ssh-tpm-agent, private half never leaves the TPM).
 # Used by Ansible to authorize neonuser; Terraform sets it for root at LXC creation only.
-ssh_public_key: "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBCi8H3FQL1BL4XSLlyRZ2yauY0hzXyivdGk3Ho34D7jmtNZ9GzgpN4qoHY8bj8mtvy+i3V+n7exqx6pEvdmA6nY= flefevre@thallium-tpm"
+ssh_public_key: >-
+  ecdsa-sha2-nistp256
+  AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBCi8H3FQL1BL4XSLlyRZ2yauY0hzXyivdGk3Ho34D7jmtNZ9GzgpN4qoHY8bj8mtvy+i3V+n7exqx6pEvdmA6nY=
+  flefevre@thallium-tpm
 # Node.js major served by the NodeSource repo. Changing it upgrades nodejs on
 # the next phase1 run. Pick an LTS line (https://nodejs.org/en/about/previous-releases).
 nodejs_major: 26
