@@ -69,10 +69,20 @@ jobs:
       - name: Install required collections
         run: ansible-galaxy collection install -r ansible/requirements.yml
 
+      # ansible.cfg asks scripts/vault-pass-client.sh for the apps vault key, which
+      # reads the TPM-sealed `creds` store on thallium. CI never decrypts: a stub
+      # returning a dummy key lets ansible start, and nothing here needs the vault.
+      - name: Stub the vault key store
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          printf '#!/bin/sh\nprintf ci-no-vault-access\n' > "$HOME/.local/bin/creds"
+          chmod +x "$HOME/.local/bin/creds"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       # Runs from ansible/ because ansible.cfg points at inventory.ini with a
       # relative path. Resolves roles and play structure without connecting to
       # any host and without decrypting the vault (group_vars/all/vault.yml is
-      # gitignored and simply absent here).
+      # committed encrypted; the stub key above cannot open it, nothing needs to).
       - name: Syntax check
         working-directory: ansible
         run: ansible-playbook playbook.yml --syntax-check

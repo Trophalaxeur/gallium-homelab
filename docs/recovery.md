@@ -7,7 +7,11 @@ description: "Complete inventory of all secrets and credentials, with step-by-st
 
 This document lists every secret used in this project, where it lives, and how to recover it if lost.
 
-> Store all secrets in a password manager (e.g. LastPass Secure Note). Never commit `terraform.tfvars` or `vault.yml`.
+> Every homelab secret is committed **encrypted** with Ansible vault, under two vault IDs grouped by impact:
+> `apps` (`ansible/group_vars/all/vault.yml`, service secrets deployed on the LXCs) and `infra`
+> (`secrets/`, admin credentials that never leave thallium). The two vault keys are the only secrets
+> outside git: LastPass `ansible-vault-apps` / `ansible-vault-infra` (reference copies) and the
+> TPM-sealed store on thallium (`creds`, read by `scripts/vault-pass-client.sh`, no prompt).
 
 > **For disaster recovery** (lost Thallium / full rebuild — Scénario 7), follow the
 > ordered [secret-recreation checklist in backup.md](backup.md#secret-recreation-checklist-scénario-7--the-critical-artifact).
@@ -20,22 +24,24 @@ This document lists every secret used in this project, where it lives, and how t
 
 | Secret | Location | Committed |
 |---|---|---|
-| `proxmox_api_token` | `terraform/terraform.tfvars` | No (gitignored) |
-| `root_password` | `terraform/terraform.tfvars` | No (gitignored) |
+| `proxmox_api_token` | `secrets/infra.vault.yml` (vault `infra`, injected by `scripts/tf.sh`) | Yes, encrypted |
+| LXC root password | None: locked on every LXC except pbs (console = root shell, `cmode: shell`) | — |
+| pbs root password (PBS web UI `root@pam`) | LastPass `pbs-root-password` | No |
+| Proxmox `root@pam` password (gallium) | LastPass | No |
 | AdGuard admin password (plaintext) | Password manager only | No |
-| AdGuard admin password hash (bcrypt) | `ansible/group_vars/all/vault.yml` | No (gitignored) |
-| `online_api_key` (acme.sh DNS-01) | `ansible/group_vars/all/vault.yml` | No (gitignored) |
-| `vault_smtp_password` (Gmail App Password) | `ansible/group_vars/all/vault.yml` | No (gitignored) |
-| `vault_claude_oauth_token` | `ansible/group_vars/all/vault.yml` | No (gitignored) |
-| `vault_gh_admin_token` (PAT, deploy key registration only) | `ansible/group_vars/all/vault.yml` | No (gitignored) |
-| `vault_multica_pat` (Multica cloud API token — Phase 2) | `ansible/group_vars/all/vault.yml` | No (gitignored) |
-| `vault_immich_db_password` | `ansible/group_vars/all/vault.yml` | No (gitignored) |
-| `vault_rclone_scaleway_access_key` / `vault_rclone_scaleway_secret_key` (scoped IAM key) | `ansible/group_vars/all/vault.yml` | No (gitignored) |
-| `vault_kuma_push_rclone_scaleway` / `vault_kuma_push_rclone_hdd` / `vault_kuma_push_object_lock_renew` (deadman tokens) | `ansible/group_vars/all/vault.yml` | No (gitignored) |
+| AdGuard admin password hash (bcrypt) | `ansible/group_vars/all/vault.yml` (vault `apps`) | Yes, encrypted |
+| `online_api_key` (acme.sh DNS-01) | `ansible/group_vars/all/vault.yml` (vault `apps`) | Yes, encrypted |
+| `vault_smtp_password` (Gmail App Password) | `ansible/group_vars/all/vault.yml` (vault `apps`) | Yes, encrypted |
+| `vault_claude_oauth_token` | `ansible/group_vars/all/vault.yml` (vault `apps`) | Yes, encrypted |
+| `vault_gh_admin_token` (PAT, deploy key registration only) | `ansible/group_vars/all/vault.yml` (vault `apps`) | Yes, encrypted |
+| `vault_multica_pat` (Multica cloud API token — Phase 2) | `ansible/group_vars/all/vault.yml` (vault `apps`) | Yes, encrypted |
+| `vault_immich_db_password` | `ansible/group_vars/all/vault.yml` (vault `apps`) | Yes, encrypted |
+| `vault_rclone_scaleway_access_key` / `vault_rclone_scaleway_secret_key` (scoped IAM key) | `ansible/group_vars/all/vault.yml` (vault `apps`) | Yes, encrypted |
+| `vault_kuma_push_rclone_scaleway` / `vault_kuma_push_rclone_hdd` / `vault_kuma_push_object_lock_renew` (deadman tokens) | `ansible/group_vars/all/vault.yml` (vault `apps`) | Yes, encrypted |
 | Immich SMTP app password | Immich DB (set in the UI, not IaC) | No |
-| Scaleway bootstrap creds | `scripts/.scaleway-credentials.env` | No (gitignored) |
-| ansible-vault password | Password manager only | No |
-| palladium client CA key + passphrase (signs device certificates, mTLS) | `~/.local/share/gallium-mtls/client-ca.key` on thallium + LastPass `gallium-mtls-client-ca` | No (public `client-ca.pem` and device `.pem` only) |
+| Scaleway bucket-admin key | `secrets/infra.vault.yml` → `scaleway_admin_env` (used through `scripts/with-scaleway.sh`) | Yes, encrypted |
+| Vault keys `apps` / `infra` | LastPass + TPM-sealed `creds` on thallium | No |
+| palladium client CA key (signs device certificates, mTLS) | `secrets/client-ca.key.vault` (vault `infra`, the key itself passphrase-protected; passphrase in LastPass `gallium-mtls-client-ca`) | Yes, encrypted |
 
 ---
 
@@ -48,15 +54,16 @@ Regenerate the token in the Proxmox UI:
 1. Datacenter → Permissions → API Tokens
 2. Select `terraform@pve!terraform_token` → Remove
 3. Re-create: `pveum user token add terraform@pve terraform_token --privsep=0`
-4. Copy the new UUID secret → update `terraform/terraform.tfvars`
+4. Copy the new UUID secret → `ansible-vault edit --vault-id infra@scripts/vault-pass-client.sh secrets/infra.vault.yml` (`proxmox_api_token`)
 
-### `root_password` lost
+### LXC root access without a password
 
-The same `root_password` is used for all LXCs provisioned by Terraform. Reset it on each affected container directly via the Proxmox console (no SSH needed):
+LXC root passwords are locked (`passwd -l root`) except on pbs, whose PBS web UI logs in as
+`root@pam`. Terraform no longer sets one (`initialization.user_account` is in `ignore_changes`).
+Rescue path: Proxmox UI → LXC → **Console** opens a root shell directly (`cmode: shell`; only
+`root@pam` holds `VM.Console`), or gallium → Shell → `pct enter <vmid>`.
 
-1. Proxmox UI → select the affected LXC → Console
-2. Run: `passwd root`
-3. Repeat for every LXC that needs the new password.
+pbs root password lost: `pct enter 103` → `passwd root`, then update LastPass `pbs-root-password`.
 
 ### AdGuard admin password / vault lost
 
@@ -66,18 +73,18 @@ If `vault.yml` or the ansible-vault password is lost, re-generate everything:
 # 1. Generate a new bcrypt hash
 python3 -c "import bcrypt; print(bcrypt.hashpw(b'YOUR_PASSWORD', bcrypt.gensalt(10)).decode())"
 
-# 2. Write the hash into vault.yml (before encrypting)
-# ansible/group_vars/all/vault.yml:
-#   adguard_admin_password_hash: "$2a$10$..."
-
-# 3. Re-encrypt
-ansible-vault encrypt ansible/group_vars/all/vault.yml
+# 2. Edit the vault in place: plaintext only lives in the editor's temp file, never in the
+#    working tree (vault.yml is tracked). From ansible/, the apps vault ID comes from ansible.cfg.
+cd ansible && ansible-vault edit group_vars/all/vault.yml   # adguard_admin_password_hash: "$2a$10$..."
 ```
+
+If the vault key itself is lost, recreate the file encrypted from the start (never write it in
+clear): `ansible-vault create --encrypt-vault-id apps group_vars/all/vault.yml`.
 
 Then re-run the playbook to apply the new password:
 
 ```bash
-ansible-playbook -i ansible/inventory.ini ansible/playbook.yml --ask-vault-pass
+cd ansible && ansible-playbook playbook.yml   # vault key from ansible.cfg (vault_identity_list)
 ```
 
 ### `online_api_key` lost
@@ -95,9 +102,9 @@ Not a vault secret. The ed25519 keys acme.sh (on adguard) uses to push each TLS 
 
 The CA signs the device certificates palladium accepts (docs/palladium.md).
 
-- **Lost** (no copy on thallium, none in LastPass): existing devices keep
+- **Lost** (vault file or passphrase gone): existing devices keep
   working, but no new one can be issued. Create a new CA and re-issue every
-  device: delete `ansible/roles/palladium/files/client-ca.pem` and
+  device: delete `secrets/client-ca.key.vault`, `ansible/roles/palladium/files/client-ca.pem` and
   `files/client-certs/*.pem`, run `./scripts/mtls-client-cert.sh ca`, then
   `issue <device>` for each, commit, `--limit palladium`, reinstall each `.p12`.
 - **Leaked**: low impact on its own — palladium also requires each device's
@@ -135,7 +142,7 @@ ssh-keygen -t ed25519 -C "flefevre@thallium"
 ```
 
 Then update the public key in two places:
-- `terraform/terraform.tfvars` (`ssh_public_key`) → re-apply Terraform to authorize root access on existing LXCs
+- `terraform/terraform.tfvars` (`ssh_public_key`) → new LXCs only (`user_account` is in `ignore_changes`); existing LXCs: `ansible homelab -m ansible.posix.authorized_key -a "user=root key='…'"`
 - `ansible/group_vars/all/vars.yml` (`ssh_public_key`) → re-run Ansible to update neonuser's `authorized_keys`
 
 ---
@@ -143,10 +150,11 @@ Then update the public key in two places:
 ## LastPass recommended structure
 
 ```
-Homelab / terraform.tfvars          ← full file content
-Homelab / ansible-vault password    ← vault encryption password
+Homelab / ansible-vault-infra       ← key of the infra vault (secrets/)
+Homelab / ansible-vault-apps        ← key of the apps vault (group_vars/all/vault.yml)
+Homelab / pbs-root-password         ← PBS web UI root@pam
 Homelab / AdGuard admin password    ← plaintext password (before hashing)
-Homelab / gallium-mtls-client-ca    ← client CA key (PEM) + its passphrase
+Homelab / gallium-mtls-client-ca    ← client CA key passphrase
 ```
 
 ---

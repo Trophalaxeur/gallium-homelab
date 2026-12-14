@@ -17,9 +17,20 @@ resource "proxmox_virtual_environment_container" "hassium" {
     }
 
     user_account {
-      keys     = [trimspace(var.ssh_public_key)]
-      password = var.root_password
+      keys = [trimspace(var.ssh_public_key)]
     }
+  }
+
+  # Console button opens a root shell: the LXC root password is locked and only
+  # root@pam holds VM.Console, so this is the password-free rescue path.
+  console {
+    type = "shell"
+  }
+
+  # The root account (keys, password) is only applied at creation. Key rotation
+  # and password locking go through Ansible, never through a container recreation.
+  lifecycle {
+    ignore_changes = [initialization[0].user_account]
   }
 
   operating_system {

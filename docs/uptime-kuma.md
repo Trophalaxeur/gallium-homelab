@@ -174,7 +174,7 @@ temporarily disable a cron) and confirm the alert actually arrives.
   in group_vars together (latest `2.x` tag on
   [Docker Hub](https://hub.docker.com/r/louislam/uptime-kuma/tags) — pinned,
   never `:latest`, never `*-rootless`), then `ansible-playbook playbook.yml
-  --ask-vault-pass --limit uptime` (pulls + `docker compose up -d`).
+  --limit uptime` (pulls + `docker compose up -d`).
   History/config persist in `/opt/uptime-kuma/data`. For a **major** bump, stop
   the container and copy `data/` first: v1 → v2 (2026-11-11) ran a one-way DB
   migration. Overall order of operations: [updates.md](updates.md).

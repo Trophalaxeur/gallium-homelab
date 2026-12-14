@@ -1,16 +1,14 @@
-# Terraform — secrets et état local
-terraform/terraform.tfvars
+# Terraform — local state (holds secrets) and provider cache
 terraform/.terraform/
-terraform/.terraform.lock.hcl
 terraform/terraform.tfstate
 terraform/terraform.tfstate.backup
 
-# Ansible — vault et fichiers secrets
-ansible/group_vars/*/vault.yml
+# Ansible
 ansible/*.retry
+# Legacy vault password file (vault keys now come from scripts/vault-pass-client.sh)
 ansible/.vault_pass
 
-# Scaleway bootstrap credentials
+# Scaleway bootstrap credentials (legacy, now in secrets/infra.vault.yml)
 scripts/.scaleway-credentials.env
 
 # Divers
