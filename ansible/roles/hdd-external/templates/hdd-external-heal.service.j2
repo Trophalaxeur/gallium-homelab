@@ -1,6 +1,11 @@
 # Managed by Ansible (hdd-external role).
 [Unit]
 Description=Remount the external backup HDD and refresh LXC {{ backup_lxc_vmid }}
+# At boot, udev coldplug starts this unit while systemd-fsck still holds the
+# disk, so its own mount fails and mails a false alarm (2026-12-14). Wait for
+# the fstab mount job when one is queued. Ordering only, no Requires=: on a
+# runtime re-attach no mount job exists and the heal runs at once.
+After={{ backup_hdd_host_mount.strip('/') | replace('-', '\\x2d') | replace('/', '-') }}.mount
 
 [Service]
 Type=oneshot
