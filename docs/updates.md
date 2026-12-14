@@ -1,3 +1,8 @@
+---
+title: "Updating the homelab"
+description: "Order of operations for updating every host and pinned application, with a rollback point at each step and the known traps."
+---
+
 # Updating the homelab
 
 How to bring every host and pinned application up to date, in the order that
