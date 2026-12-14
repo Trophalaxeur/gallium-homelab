@@ -5,7 +5,7 @@ terraform {
     proxmox = {
       source = "bpg/proxmox"
       # >= 0.121: reads LXC `features.keyctl` correctly (see immich.tf).
-      version = "~> 0.121"
+      version = "~> 0.126"
     }
   }
 }

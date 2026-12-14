@@ -16,11 +16,11 @@ acme_email: "admin@flefevre.fr"
 # that release's checksums.txt (or `sha256sum` the downloaded tarball).
 # The play installs it only when the installed version differs, so a UI
 # self-update is reverted on the next run: bump here instead.
-adguard_home_version: "v0.107.80"
-adguard_home_sha256: "28593bc761d71469abdbc6f39ca42cbed763ec92b63082c729177b037ed51d18"
+adguard_home_version: "v1.0.2"
+adguard_home_sha256: "65272303eebdbf85f12a752e3c6e779c2761aa77f98ee03f9ff20134314fec2c"
 # acme.sh git tag (https://github.com/acmesh-official/acme.sh/releases),
 # without the leading "v". Bumping it reinstalls in place on the next run.
-acme_sh_version: "3.1.6"
+acme_sh_version: "3.1.8"
 
 # --- neon ---
 smtp_host: "smtp.gmail.com"
@@ -36,14 +36,14 @@ nodejs_major: 26
 # Claude Code npm package, pinned on the `stable` dist-tag of
 # https://www.npmjs.com/package/@anthropic-ai/claude-code?activeTab=versions
 # (installed as root, so it cannot self-update: bump here).
-claude_code_version: "2.1.311"
+claude_code_version: "2.1.332"
 # repomix npm package (https://www.npmjs.com/package/repomix), same pinning.
 repomix_version: "1.19.0"
 # multica CLI release binary (not the upstream install.sh, which always fetches
 # the latest release whatever its own tag). sha256 of
 # multica-cli-<ver>-linux-amd64.tar.gz, from the release's checksums.txt.
-multica_version: "0.8.2"
-multica_sha256: "f8331d66cb4b118550f8a88385bd0a7a504e8407a8a3bc357dccdb41fc226bc6"
+multica_version: "0.15.1"
+multica_sha256: "5382dd62b7ac39fd614d867bab963f8c2ddb9042ef889fd6c8e479be2fbb1b6e"
 
 # --- immich ---
 # ZFS dataset for photos + Immich's own DB dumps (backup=no equivalent — not a
@@ -57,7 +57,7 @@ immich_admin_email: "admin@flefevre.fr"
 # (matches the LXC hostname, like adguard.lan/neon.lan/pbs.lan) — only the
 # public domain changed, decision 2026-07-07.
 immich_domain: "photos.flefevre.fr"
-immich_version: "v3.4.0"
+immich_version: "v3.4.2"
 smtp_from_immich: "immich@flefevre.fr"
 
 # --- backup ---
@@ -71,8 +71,8 @@ smtp_from_backup: "backup@flefevre.fr"
 # https://downloads.rclone.org/<ver>/. Installed only when the version differs.
 # After a bump, run backup-rclone-scaleway.sh by hand once: the S3 upload path
 # (checksums, Object Lock) is what changes between rclone releases.
-rclone_version: "v1.76.0"
-rclone_sha256: "b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7"
+rclone_version: "v1.76.1"
+rclone_sha256: "76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31"
 
 # Bind-mount paths INSIDE the backup LXC (posted by terraform/backup.tf):
 #   immich photos, READ-ONLY  ·  hassium backups, READ-ONLY  ·
@@ -121,8 +121,8 @@ uptime_domain: "uptime.flefevre.fr"
 # https://hub.docker.com/r/louislam/uptime-kuma/tags before bumping; never use
 # the *-rootless tags (they break on a migrated data dir). Digest of the
 # multi-arch INDEX, refreshed with the same recipe as homeassistant_image_digest.
-uptime_kuma_version: "2.5.9"
-uptime_kuma_image_digest: "sha256:e88415a90dd2f7efecdbc18de0490aff292764a3ac471531bf1d0481725591bd"
+uptime_kuma_version: "2.5.13"
+uptime_kuma_image_digest: "sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e"
 
 # --- home assistant (domotique) ---
 # LXC 107. HA Container (no Supervisor) + Caddy, Docker Compose — why
@@ -156,7 +156,7 @@ homeassistant_config_repo_dir: "{{ playbook_dir }}/../../hassium-automation"
 # check https://github.com/home-assistant/core/releases before bumping.
 # ⚠️ Recorder schema migrations are one-way — there is no downgrade once HA has
 # started on a newer version. Take a PBS snapshot before a major bump.
-homeassistant_version: "2026.11.1"
+homeassistant_version: "2026.12.2"
 # Digest of the multi-arch INDEX for that tag (content-type
 # application/vnd.oci.image.index.v1+json — not a per-platform manifest, so the
 # same value works on any architecture). Bump it together with the version:
@@ -164,14 +164,14 @@ homeassistant_version: "2026.11.1"
 #   docker inspect --format '{{index .RepoDigests 0}}' \
 #     ghcr.io/home-assistant/home-assistant:<ver>
 # and copy the sha256:... part. A tag can be re-pushed; a digest cannot.
-homeassistant_image_digest: "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82"
+homeassistant_image_digest: "sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d"
 # ha-mcp (homeassistant-ai/ha-mcp), the MCP server sidecar Claude Code drives
 # Home Assistant through. Pinned the same way as HA: version AND multi-arch index
 # digest. Check https://github.com/homeassistant-ai/ha-mcp/releases before
 # bumping, then refresh the digest with the same docker pull/inspect recipe
 # against ghcr.io/homeassistant-ai/ha-mcp:<ver>.
-ha_mcp_version: "9.1.2"
-ha_mcp_image_digest: "sha256:381b1e01635d3c51f35a01882863610bc0b76a22bae93835a6a5a5c926d9ecb4"
+ha_mcp_version: "9.5.0"
+ha_mcp_image_digest: "sha256:ac52bdc92f4b4c88f5aff85f5e1660860823d3486147f82b6726ea9b9d06cbe6"
 # Community Cozytouch integration (Atlantic Magellan API) — Thermor Allure 4
 # towel rail. Pinned by full commit SHA: content-addressed, unlike a tag or a
 # GitHub tarball. Bump = new SHA + redeploy; read release_notes/ in the repo
@@ -195,5 +195,5 @@ immich_share_domain: "share.flefevre.fr"
 # Pinned like HA: version AND multi-arch index digest. Check
 # https://github.com/alangrainger/immich-public-proxy/releases before bumping,
 # then refresh the digest (Docker Hub tag page, or docker pull + inspect).
-immich_public_proxy_version: "4.1.2"
-immich_public_proxy_image_digest: "sha256:d6480d1e6beb3da661cb895e1b368340df48904ecbfe53ece2d5da343e78b857"
+immich_public_proxy_version: "4.2.0"
+immich_public_proxy_image_digest: "sha256:ebf84972652c4cf5a7ef7d2359db35ddca46a5cf17714975abf5a8674b05935d"

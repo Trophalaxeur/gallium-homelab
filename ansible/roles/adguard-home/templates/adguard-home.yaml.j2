@@ -15,12 +15,15 @@ dns:
   bind_hosts:
     - 0.0.0.0
   port: 53
+  # Quad9 stopped serving France on 2026-11-24 (AdGuard Home v1.0.0 release
+  # notes), hence Cloudflare + DNS4EU (unfiltered variant).
   upstream_dns:
-    - https://dns10.quad9.net/dns-query
     - https://dns.cloudflare.com/dns-query
+    - https://unfiltered.joindns4.eu/dns-query
   bootstrap_dns:
-    - 9.9.9.9
     - 1.1.1.1
+    - 1.0.0.1
+    - 86.54.11.100
   # Disabled: the limit applies per /24 (ratelimit_subnet_len_ipv4: 24), so the
   # whole LAN shares one 20 q/s bucket and the excess is silently dropped
   # (suspected cause of Teams slowdowns). Ports 53/853 are not forwarded on the

@@ -69,18 +69,19 @@ Downgrading works the same way (pin the older version).
 |---|---|---|
 | `dns.bind_hosts` | `0.0.0.0` | DNS listens on all interfaces — required to serve the whole LAN. |
 | `dns.port` | `53` | Standard DNS port — kept as default. AdGuard supports any port, but a non-53 choice means configuring every DNS client (router, OS resolvers) explicitly. |
-| `upstream_dns` | Quad9 DoH + Cloudflare DoH | Encrypted DNS over HTTPS. Two providers for redundancy with different geographies. |
-| `bootstrap_dns` | `9.9.9.9`, `1.1.1.1` | Plain DNS used at startup to resolve the DoH upstream URLs before the encrypted resolvers are reachable. |
+| `upstream_dns` | Cloudflare DoH + DNS4EU DoH (unfiltered) | Encrypted DNS over HTTPS. Two providers for redundancy, from different operators (US / EU). |
+| `bootstrap_dns` | `1.1.1.1`, `1.0.0.1`, `86.54.11.100` | Plain DNS used at startup to resolve the DoH upstream URLs before the encrypted resolvers are reachable. One per upstream operator, so either can bootstrap alone. |
 
 ### Upstream DNS alternatives
 
 | Provider | DoH URL | Notes |
 |---|---|---|
-| **Quad9** *(current)* | `https://dns10.quad9.net/dns-query` | Switzerland-based, malware filtering, privacy-focused |
-| **Cloudflare** *(current)* | `https://dns.cloudflare.com/dns-query` | Very fast, logs deleted within 24h |
+| **Cloudflare** *(current)* | `https://dns.cloudflare.com/dns-query` | Very fast, logs deleted within 24h. AdGuard Home default since v1.0 |
+| **DNS4EU** *(current)* | `https://unfiltered.joindns4.eu/dns-query` | EU-funded resolver, GDPR, no filtering on the `unfiltered` endpoint |
+| Google | `https://dns.google/dns-query` | Reliable, but queries are logged by Google |
 | NextDNS | `https://dns.nextdns.io/<id>` | Highly configurable, detailed logs, freemium |
-| DNS0.eu | `https://dns0.eu/` | European, GDPR-compliant, no-log |
-| Google | `8.8.8.8` | Simple but unencrypted and logged by Google |
+| ~~Quad9~~ | `https://dns10.quad9.net/dns-query` | Dropped 2026-12: stopped serving France on 2026-11-24 (AdGuard Home v1.0.0 release notes) |
+| ~~DNS0.eu~~ | — | Shut down, no longer answers |
 
 ---
 
