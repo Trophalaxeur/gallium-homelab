@@ -61,12 +61,6 @@ variable "gateway" {
   default     = "192.168.1.1"
 }
 
-variable "root_password" {
-  description = "Mot de passe root du conteneur LXC"
-  type        = string
-  sensitive   = true
-}
-
 variable "ssh_public_key" {
   description = "Clé SSH publique pour accès root au LXC"
   type        = string

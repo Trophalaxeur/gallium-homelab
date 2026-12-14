@@ -10,3 +10,6 @@ skip_list:
 
 exclude_paths:
   - .github/
+  # Ansible-vault encrypted: CI has no key, linting the ciphertext only warns.
+  - ansible/group_vars/all/vault.yml
+  - secrets/

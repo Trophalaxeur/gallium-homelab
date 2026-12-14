@@ -8,14 +8,14 @@
 # BucketAlreadyOwnedByYou and the script stops there (set -e).
 #
 # Usage:
-#   set -a; source scripts/.scaleway-credentials.env; set +a
-#   ./scripts/scaleway-bucket-bootstrap.sh
+#   (admin key from the infra vault, see scripts/with-scaleway.sh)
+#   scripts/with-scaleway.sh scripts/scaleway-bucket-bootstrap.sh
 
 set -euo pipefail
 
-: "${AWS_ACCESS_KEY_ID:?source scripts/.scaleway-credentials.env first}"
-: "${AWS_SECRET_ACCESS_KEY:?source scripts/.scaleway-credentials.env first}"
-: "${SCW_REGION:?source scripts/.scaleway-credentials.env first}"
+: "${AWS_ACCESS_KEY_ID:?run through scripts/with-scaleway.sh}"
+: "${AWS_SECRET_ACCESS_KEY:?run through scripts/with-scaleway.sh}"
+: "${SCW_REGION:?run through scripts/with-scaleway.sh}"
 
 BUCKET="homelab-photos-backup"
 ENDPOINT="https://s3.${SCW_REGION}.scw.cloud"

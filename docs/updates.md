@@ -1,3 +1,8 @@
+---
+title: "Updating the homelab"
+description: "Order of operations for updating every host and pinned application, with a rollback point at each step and the known traps."
+---
+
 # Updating the homelab
 
 How to bring every host and pinned application up to date, in the order that
@@ -82,12 +87,12 @@ systemctl reboot
 
 ## 4. Pinned applications
 
-Bump in Git on a branch, then deploy (vault always required):
+Bump in Git on a branch, then deploy (vault key read from `ansible.cfg`, run from `ansible/`):
 
 ```bash
 cd ansible
-ansible-playbook playbook.yml --ask-vault-pass --limit 'homelab:!proxmox' --check --diff
-ansible-playbook playbook.yml --ask-vault-pass --limit 'homelab:!proxmox'
+ansible-playbook playbook.yml --limit 'homelab:!proxmox' --check --diff
+ansible-playbook playbook.yml --limit 'homelab:!proxmox'
 ```
 
 `--check --diff` is meaningful: read-only probes run under check mode, side
@@ -122,9 +127,8 @@ The lock file is gitignored, so CI already resolves the newest provider the
 `~> x.y` constraint in `terraform/main.tf` allows. Locally:
 
 ```bash
-cd terraform
-terraform init -upgrade
-terraform plan        # must say "No changes"
+scripts/tf.sh init -upgrade
+scripts/tf.sh plan    # must say "No changes"
 ```
 
 A provider upgrade can change how existing state is **read**, not just
