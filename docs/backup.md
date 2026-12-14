@@ -341,8 +341,15 @@ be reapplied by hand on scenarios 3 and 4:
   `pve-no-subscription`, else `apt update` 401s without a subscription.
 - **HDD mount:** by UUID at `/mnt/hdd-external`, fstab `nofail`, then
   `chown 100000:100000` so the unprivileged backup LXC's mapped root can write it.
-- **root SSH:** re-add your public key via the Proxmox web shell (not provisioned
-  by IaC, unlike the LXCs).
+- **root SSH:** re-add the admin public key (thallium's TPM-bound key, see
+  [recovery.md](recovery.md#ssh-key-lost)) via the Proxmox web shell (not
+  provisioned by IaC, unlike the LXCs), then restrict sshd to keys only:
+  `/etc/ssh/sshd_config.d/10-hardening.conf` with `PermitRootLogin prohibit-password`
+  and `PasswordAuthentication no` (the drop-in is read before the main file's
+  `PermitRootLogin yes`), `sshd -t && systemctl reload ssh`.
+- **Web UI certificate:** Proxmox native ACME, account `letsencrypt-prod`,
+  domain `proxmox.flefevre.fr` with the `online-dns` DNS plugin (`pvenode config get`).
+- **root@pam password:** LastPass, also the NUC console login.
 
 ---
 
