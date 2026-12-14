@@ -135,15 +135,22 @@ for the full list and where to regenerate each. Highlights:
 
 ### SSH key lost
 
-The public key is always available at `~/.ssh/id_ed25519.pub`. If the private key is lost, generate a new pair:
+thallium's admin key is TPM-bound (`ssh-tpm-agent`, ECDSA P-256): the private half cannot be
+copied, so a lost or reinstalled machine means a new key, never a restore. Public half:
+`~/.ssh/id_ecdsa.pub`. On the new machine:
 
 ```bash
-ssh-keygen -t ed25519 -C "flefevre@thallium"
+sudo pacman -S ssh-tpm-agent && sudo usermod -aG tss "$USER"   # then log in again
+systemctl --user enable --now ssh-tpm-agent.socket
+ssh-tpm-keygen -C "$USER@$(hostname)-tpm"                       # → ~/.ssh/id_ecdsa.tpm + .pub
 ```
 
-Then update the public key in two places:
-- `terraform/terraform.tfvars` (`ssh_public_key`) → new LXCs only (`user_account` is in `ignore_changes`); existing LXCs: `ansible homelab -m ansible.posix.authorized_key -a "user=root key='…'"`
-- `ansible/group_vars/all/vars.yml` (`ssh_public_key`) → re-run Ansible to update neonuser's `authorized_keys`
+Then authorize the new public key (from a machine or console that still has access, e.g.
+gallium → Shell, then `pct enter <vmid>` for each LXC):
+- `ansible/group_vars/all/vars.yml` and `terraform/terraform.tfvars` (`ssh_public_key`): neonuser via
+  Ansible, new LXCs via Terraform (`user_account` is in `ignore_changes`).
+- root on gallium and on every existing LXC: append it to `/root/.ssh/authorized_keys`.
+- GitHub: `gh ssh-key add ~/.ssh/id_ecdsa.pub`.
 
 ---
 
