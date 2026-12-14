@@ -100,7 +100,9 @@ jobs:
         run: |
           fail=0
           while IFS= read -r f; do
-            if ! { head -n 1 "$f" | grep -qx -- '---' && sed -n '2,/^---$/p' "$f" | grep -q '^title: *[^ ]'; }; then
+            # awk stops at the closing '---': a title in the body, an empty or
+            # an unclosed frontmatter all fail.
+            if ! { head -n 1 "$f" | grep -qx -- '---' && awk 'NR>1 && /^---$/ {closed=1; exit} NR>1 && /^title: *[^ ]/ {t=1} END {exit !(closed && t)}' "$f"; }; then
               echo "::error file=$f::missing frontmatter title (required by the bismuth-blog docs schema)"
               fail=1
             fi
