@@ -93,3 +93,28 @@ jobs:
       # --offline keeps the run deterministic (no version/dependency fetching).
       - name: Lint
         run: ansible-lint --offline
+
+  # bismuth-blog pulls docs/**/*.md from main into its Starlight docs
+  # collection, whose schema requires a frontmatter title: one doc without it
+  # breaks every bismuth-blog build (cf. docs/updates.md, PR #53).
+  docs:
+    name: docs frontmatter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # git pathspec '*' also matches '/', so this covers docs/ at any depth.
+      # Gitignored files (next-steps.md, diary/) never reach bismuth-blog and
+      # are not listed by git ls-files.
+      - name: Every doc has a frontmatter title
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            # awk stops at the closing '---': a title in the body, an empty or
+            # an unclosed frontmatter all fail.
+            if ! { head -n 1 "$f" | grep -qx -- '---' && awk 'NR>1 && /^---$/ {closed=1; exit} NR>1 && /^title: *[^ ]/ {t=1} END {exit !(closed && t)}' "$f"; }; then
+              echo "::error file=$f::missing frontmatter title (required by the bismuth-blog docs schema)"
+              fail=1
+            fi
+          done < <(git ls-files 'docs/*.md')
+          exit $fail
