@@ -32,9 +32,9 @@ resource "proxmox_virtual_environment_container" "uptime" {
   }
 
   memory {
-    # Uptime Kuma is light (Node + SQLite). 1 Go leaves headroom for the
-    # container + a handful of active probes. Same footprint class as adguard.
-    dedicated = 1024
+    # Uptime Kuma is light (Node + SQLite). 1.5 Go: headroom for the nightly
+    # sqlite3 .backup run on top of the container + active probes.
+    dedicated = 1536
     swap      = 0
   }
 
@@ -44,7 +44,8 @@ resource "proxmox_virtual_environment_container" "uptime" {
     # No separate dataset: the monitoring config is small and fully recreatable,
     # so plain rootfs (covered by PBS) is enough — no bind-mount, no root@pam
     # console step (unlike immich/backup).
-    size = 8
+    # Trimmed: actual usage is ~3 Go, 6 is plenty and saves thin-pool space.
+    size = 6
   }
 
   network_interface {

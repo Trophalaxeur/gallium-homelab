@@ -485,6 +485,26 @@
   roles:
     - uptime-kuma
 
+# Pull the nightly Kuma SQLite dumps onto the hypervisor so they survive an LXC
+# rebuild (rootfs is recreated on template change).
+- name: Pull Uptime Kuma DB backups to gallium
+  hosts: proxmox
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Install rsync
+      ansible.builtin.apt:
+        name: rsync
+        state: present
+
+    - name: Schedule nightly pull of Kuma backups
+      ansible.builtin.cron:
+        name: "pull kuma backups"
+        minute: "30"
+        hour: "3"
+        job: "rsync -a root@{{ uptime_ip }}:/opt/uptime-kuma/db_backups/ /var/backups/uptime_kuma/"
+
 # Runs on adguard, deploys the cert TO uptime over SSH. Placed AFTER the uptime
 # play so that certdeploy + Caddy + /etc/caddy/cert already exist on the target.
 # NOTE: pushing the cert requires adguard in scope — deploy with

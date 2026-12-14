@@ -145,3 +145,34 @@
   ansible.builtin.systemd:
     name: caddy
     enabled: true
+
+# --- Nightly SQLite backup ---
+# sqlite3 .backup is safe on a live DB (online backup API), unlike a plain cp.
+
+- name: Install sqlite3
+  ansible.builtin.apt:
+    name: sqlite3
+    state: present
+
+- name: Create Kuma backup directory
+  ansible.builtin.file:
+    path: "{{ uptime_kuma_backup_dir }}"
+    state: directory
+    mode: "0750"
+
+- name: Schedule nightly Kuma DB backup
+  ansible.builtin.shell: >
+    echo "0 3 * * * root sqlite3 {{ uptime_kuma_instal_dir }}/data/kuma.db
+    \".backup {{ uptime_kuma_backup_dir }}/kuma-$(date +\%F).db\"" >> /etc/crontab
+
+- name: Prune old Kuma backups
+  ansible.builtin.command: >
+    find {{ uptime_kuma_install_dir }} -name "*.db"
+    -mtime +{{ uptime_kuma_backup_retention_days }} -delete
+  changed_when: false
+
+- name: Check Kuma is up and serving metrics
+  ansible.builtin.shell: >
+    curl -fsS -u {{ uptime_kuma_admin_user }}:{{ uptime_kuma_admin_password }}
+    http://localhost:{{ uptime_kuma_port }}/metrics | head -n 5
+  register: kuma_metrics

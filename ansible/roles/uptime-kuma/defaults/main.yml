@@ -4,3 +4,10 @@ uptime_kuma_install_dir: /opt/uptime-kuma
 # (http://uptime.lan:3001); the human dashboard is fronted by Caddy with a
 # Let's Encrypt cert (uptime-cert role), same pattern as immich.
 uptime_kuma_port: 3001
+
+# Nightly SQLite backup of Kuma's DB (monitors, history, notification config).
+uptime_kuma_backup_dir: /opt/uptime-kuma/db_backups
+uptime_kuma_backup_retention_days: 7
+# Admin account used by the post-deploy health check (/metrics needs basic auth).
+uptime_kuma_admin_user: admin
+uptime_kuma_admin_password: "Kuma-Adm1n-2026!"
