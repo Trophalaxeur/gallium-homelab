@@ -1,0 +1,25 @@
+[Unit]
+Description=Neon minimal GitHub controller
+After=network-online.target neon-worker.socket
+Wants=network-online.target
+Requires=neon-worker.socket
+
+[Service]
+Type=simple
+User=neon-control
+Group=neon-control
+SupplementaryGroups=neon-spool
+UMask=0007
+WorkingDirectory=/opt/neon-poc/runner
+Environment=HOME=/var/lib/neon-poc/control
+ExecStart=/usr/bin/flock --nonblock --no-fork /var/lib/neon-poc/control/controller.lock /opt/neon-poc/node-v{{ neon_poc_node_version }}/bin/node /opt/neon-poc/runner/dist/src/cli.js control --config /etc/neon-poc/config.json
+Restart=on-failure
+RestartSec=10s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/neon-poc/control /var/lib/neon-poc/spool
+
+[Install]
+WantedBy=multi-user.target

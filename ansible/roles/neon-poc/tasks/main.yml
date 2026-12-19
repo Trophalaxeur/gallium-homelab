@@ -1,0 +1,176 @@
+---
+- name: Validate pilot settings
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Debian'
+      - ansible_facts.architecture == 'x86_64'
+      - ansible_facts.virtualization_role == 'guest'
+      - ansible_facts.virtualization_type == 'kvm'
+      - neon_poc_node_version is match('^24[.][0-9]+[.][0-9]+$')
+      - neon_poc_node_sha256 is match('^[a-f0-9]{64}$')
+      - neon_poc_runner_archive | length > 0
+      - neon_poc_runner_sha256 is match('^[a-f0-9]{64}$')
+      - neon_poc_worker_archive | length > 0
+      - neon_poc_worker_sha256 is match('^[a-f0-9]{64}$')
+      - neon_poc_worker_image is match('^sha256:[a-f0-9]{64}$')
+      - neon_poc_app_id | int > 0
+      - neon_poc_installation_id | int > 0
+      - neon_poc_project_owner is match('^[A-Za-z0-9-]+$')
+      - neon_poc_project_name is match('^[A-Za-z0-9_.-]+$')
+      - neon_poc_project_id | int > 0
+      - neon_poc_policy_sha is match('^[a-f0-9]{40}$')
+      - neon_poc_issue_numbers | length > 0
+      - neon_poc_actor_ids | length > 0
+    fail_msg: Supply the pilot VM settings and pinned artifact digests described in docs/neon-poc.md.
+
+- name: Validate optional quota fixture
+  ansible.builtin.assert:
+    that:
+      - neon_poc_quota_fixture_issue | int in neon_poc_issue_numbers
+      - neon_poc_quota_fixture_archive | length > 0
+      - neon_poc_quota_fixture_sha256 is match('^[a-f0-9]{64}$')
+      - neon_poc_quota_fixture_image is match('^sha256:[a-f0-9]{64}$')
+      - neon_poc_quota_fixture_image != neon_poc_worker_image
+    fail_msg: Supply a separately pinned fixture image and the allowlisted issue used for that quota test.
+  when: neon_poc_quota_fixture_issue | int > 0
+
+- name: Confirm GitHub App credential is supplied
+  ansible.builtin.assert:
+    that:
+      - vault_neon_poc_github_app_pem | default('') | length > 0
+    fail_msg: Set vault_neon_poc_github_app_pem in the private apps vault.
+  no_log: true
+
+- name: Install base packages for the runner VM
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - dbus-user-session
+      - fuse-overlayfs
+      - git
+      - podman
+      - slirp4netns
+      - uidmap
+      - xz-utils
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create pilot service groups
+  ansible.builtin.group:
+    name: "{{ item }}"
+    system: true
+    state: present
+  loop:
+    - neon-control
+    - neon-worker
+    - neon-spool
+
+- name: Create controller identity
+  ansible.builtin.user:
+    name: neon-control
+    group: neon-control
+    system: true
+    shell: /usr/sbin/nologin
+    home: /var/lib/neon-poc/control
+    create_home: false
+    password_lock: true
+    groups: neon-spool
+    state: present
+
+- name: Create rootless worker identity with subordinate UID allocation
+  ansible.builtin.user:
+    name: neon-worker
+    group: neon-worker
+    shell: /usr/sbin/nologin
+    home: /var/lib/neon-poc/worker
+    create_home: false
+    password_lock: true
+    groups: neon-spool
+    state: present
+
+- name: Create VM runner paths
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: /etc/neon-poc, owner: root, group: root, mode: "0755"}
+    - {path: /opt/neon-poc, owner: root, group: root, mode: "0755"}
+    - {path: "/opt/neon-poc/node-v{{ neon_poc_node_version }}", owner: root, group: root, mode: "0755"}
+    - {path: /opt/neon-poc/releases, owner: root, group: root, mode: "0755"}
+    - {path: "/opt/neon-poc/releases/{{ neon_poc_runner_sha256 }}", owner: root, group: root, mode: "0755"}
+    - {path: /var/lib/neon-poc, owner: root, group: root, mode: "0755"}
+    - {path: /var/lib/neon-poc/artifacts, owner: root, group: root, mode: "0755"}
+    - {path: /var/lib/neon-poc/control, owner: neon-control, group: neon-control, mode: "0700"}
+    - {path: /var/lib/neon-poc/spool, owner: neon-control, group: neon-spool, mode: "2750"}
+    - {path: /var/lib/neon-poc/worker, owner: neon-worker, group: neon-worker, mode: "0700"}
+    - {path: /var/lib/neon-poc/codex, owner: neon-worker, group: neon-worker, mode: "0700"}
+    - {path: /var/lib/neon-poc/claude, owner: neon-worker, group: neon-worker, mode: "0700"}
+  when: not ansible_check_mode or item.owner == 'root'
+
+- name: Stage and validate release artifacts
+  ansible.builtin.import_tasks: artifacts.yml
+  when: not ansible_check_mode
+
+- name: Install pilot configuration
+  when: not ansible_check_mode
+  block:
+    - name: Install GitHub App key for the controller
+      ansible.builtin.copy:
+        content: "{{ vault_neon_poc_github_app_pem }}"
+        dest: /etc/neon-poc/app.pem
+        owner: root
+        group: neon-control
+        mode: "0640"
+      no_log: true
+      diff: false
+
+    - name: Render runtime configuration
+      ansible.builtin.template:
+        src: "{{ item.src }}"
+        dest: "/etc/neon-poc/{{ item.dest }}"
+        owner: root
+        group: "{{ item.group }}"
+        mode: "0640"
+      loop:
+        - {src: config.json.j2, dest: config.json, group: neon-control}
+        - {src: worker.json.j2, dest: worker.json, group: neon-worker}
+      diff: false
+
+    - name: Install service units
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - neon-worker.socket
+        - neon-worker.service
+        - neon-poc.service
+
+    - name: Disable and stop pilot units in order
+      ansible.builtin.systemd_service:
+        name: "{{ item.unit }}"
+        enabled: "{{ item.enabled | default(omit) }}"
+        state: stopped
+        daemon_reload: true
+      loop:
+        - {unit: neon-poc.service, enabled: false}
+        - {unit: neon-worker.socket, enabled: false}
+        - {unit: neon-worker.service}
+      when: not neon_poc_start | bool
+
+    - name: Enable the configured pilot
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        daemon_reload: true
+        enabled: true
+        state: started
+      loop:
+        - neon-worker.socket
+        - neon-poc.service
+      when: neon_poc_start | bool

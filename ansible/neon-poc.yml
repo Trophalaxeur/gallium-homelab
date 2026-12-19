@@ -1,0 +1,14 @@
+---
+- name: Deploy Neon minimal pilot
+  hosts: neon_poc
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Configure the dedicated Neon pilot VM
+      when: neon_poc_deploy | default(false) | bool
+      block:
+        - name: Gather pilot VM facts
+          ansible.builtin.setup:
+        - name: Install Neon minimal
+          ansible.builtin.include_role:
+            name: neon-poc

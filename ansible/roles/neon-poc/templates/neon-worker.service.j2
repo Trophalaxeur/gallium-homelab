@@ -1,0 +1,22 @@
+{% set uid = ansible_facts.getent_passwd['neon-worker'][1] %}
+[Unit]
+Description=Neon minimal rootless Podman worker
+After=network-online.target user@{{ uid }}.service
+Wants=network-online.target
+Requires=user@{{ uid }}.service
+
+[Service]
+Type=simple
+User=neon-worker
+Group=neon-worker
+SupplementaryGroups=neon-spool
+UMask=0077
+WorkingDirectory=/opt/neon-poc/runner
+Environment=HOME=/var/lib/neon-poc/worker
+Environment=XDG_RUNTIME_DIR=/run/user/{{ uid }}
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ uid }}/bus
+ExecStart=/opt/neon-poc/node-v{{ neon_poc_node_version }}/bin/node /opt/neon-poc/runner/dist/src/cli.js worker --config /etc/neon-poc/worker.json
+Delegate=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/neon-poc/worker /var/lib/neon-poc/codex /var/lib/neon-poc/claude /run/user/{{ uid }}

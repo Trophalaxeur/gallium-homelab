@@ -1,0 +1,21 @@
+{% set fixture = {'quotaFixtureIssue': neon_poc_quota_fixture_issue | int} if neon_poc_quota_fixture_issue | int > 0 else {} %}
+{{ {
+  'statePath': '/var/lib/neon-poc/control/state.sqlite',
+  'spoolPath': '/var/lib/neon-poc/spool',
+  'workspacePath': '/var/lib/neon-poc/control/git',
+  'workerSocket': '/run/neon-poc/worker.sock',
+  'appId': neon_poc_app_id | int,
+  'installationId': neon_poc_installation_id | int,
+  'privateKeyPath': '/etc/neon-poc/app.pem',
+  'pollMs': 45000,
+  'projects': [{
+    'owner': neon_poc_project_owner,
+    'name': neon_poc_project_name,
+    'id': neon_poc_project_id | int,
+    'baseRef': neon_poc_base_ref,
+    'policySha': neon_poc_policy_sha,
+    'issueNumbers': neon_poc_issue_numbers,
+    'actorIds': neon_poc_actor_ids,
+    'publish': neon_poc_publish | bool
+  } | combine(fixture)]
+} | to_nice_json(indent=2) }}
