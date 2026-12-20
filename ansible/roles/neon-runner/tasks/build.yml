@@ -112,6 +112,7 @@
     - name: Determine whether the worker image is built
       ansible.builtin.command:
         argv: "{{ neon_runner_worker_podman + ['image', 'exists', neon_runner_worker_tag] }}"
+        chdir: /var/lib/neon/worker
       register: neon_runner_image_before
       changed_when: false
       failed_when: neon_runner_image_before.rc not in [0, 1]
@@ -129,6 +130,7 @@
     - name: Read the worker image ID
       ansible.builtin.command:
         argv: "{{ neon_runner_worker_podman + ['image', 'inspect', neon_runner_worker_tag] }}"
+        chdir: /var/lib/neon/worker
       register: neon_runner_image_inspect
       changed_when: false
 

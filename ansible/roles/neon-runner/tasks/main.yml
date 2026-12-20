@@ -149,6 +149,7 @@
     name: nftables.service
     enabled: true
     state: started
+  when: not ansible_check_mode
 
 - name: Install the mail relay for the controller
   ansible.builtin.template:
