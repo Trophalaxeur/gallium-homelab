@@ -41,11 +41,11 @@ resource "proxmox_virtual_environment_vm" "neon" {
   # Debian cloud images log to ttyS0; the VGA console stays the rescue path.
   serial_device {}
 
-  # The cloud image ships no guest agent: enabled at creation, the provider
-  # would wait for an agent IP until timeout. Set to true once the neon-runner
-  # play has installed qemu-guest-agent (second apply, VM reboot).
+  # The cloud image ships no guest agent: on a fresh VM, create with false (the
+  # provider would wait for an agent IP until timeout), run the neon-runner
+  # play (it installs qemu-guest-agent), then set true and apply (VM reboot).
   agent {
-    enabled = false
+    enabled = true
   }
 
   network_device {
