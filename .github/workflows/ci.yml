@@ -53,6 +53,11 @@ jobs:
       - name: Validate
         run: terraform -chdir=terraform validate -no-color
 
+      - name: Terraform init + validate (platform)
+        run: |
+          terraform -chdir=terraform/platform init -backend=false -input=false
+          terraform -chdir=terraform/platform validate -no-color
+
   ansible:
     name: ansible syntax + lint
     runs-on: ubuntu-latest

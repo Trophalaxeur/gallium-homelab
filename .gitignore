@@ -2,6 +2,9 @@
 terraform/.terraform/
 terraform/terraform.tfstate
 terraform/terraform.tfstate.backup
+terraform/platform/.terraform/
+terraform/platform/terraform.tfstate
+terraform/platform/terraform.tfstate.backup
 
 # Ansible
 ansible/*.retry
