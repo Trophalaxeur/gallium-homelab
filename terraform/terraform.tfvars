@@ -16,4 +16,8 @@ neon_vmid         = 101
 neon_ip           = "192.168.1.60"
 neon_lxc_template = "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
 
+neon_vm_vmid          = 109
+neon_vm_ip            = "192.168.1.69"
+neon_vm_image_file_id = "local:import/debian-13-genericcloud-amd64-20261217-2695.qcow2"
+
 # No secret here: proxmox_api_token comes from the infra vault through scripts/tf.sh.
