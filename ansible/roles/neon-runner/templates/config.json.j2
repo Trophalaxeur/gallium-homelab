@@ -1,0 +1,23 @@
+{% set github = {
+  'appId': neon_runner_app_id | int,
+  'installationId': neon_runner_installation_id | int,
+  'privateKeyPath': '/etc/neon/app.pem'
+} if neon_runner_mode == 'live' else {'simPath': '/var/lib/neon/sim'} %}
+{{ ({
+  'mode': neon_runner_mode,
+  'statePath': '/var/lib/neon/control/state.sqlite',
+  'spoolPath': '/var/lib/neon/spool',
+  'workspacePath': '/var/lib/neon/control/git',
+  'workerSocket': '/run/neon/worker.sock',
+  'pollMs': neon_runner_poll_ms | int,
+  'projects': [{
+    'owner': neon_runner_project_owner,
+    'name': neon_runner_project_name,
+    'id': neon_runner_project_id | int,
+    'baseRef': neon_runner_base_ref,
+    'policySha': neon_runner_effective_policy_sha,
+    'issueNumbers': neon_runner_issue_numbers,
+    'actorIds': neon_runner_actor_ids,
+    'publish': neon_runner_publish | bool
+  }]
+} | combine(github)) | to_nice_json(indent=2) }}

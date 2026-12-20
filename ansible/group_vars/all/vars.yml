@@ -4,6 +4,7 @@ proxmox_ip: "192.168.1.32"
 adguard_ip: "192.168.1.53"
 thallium_ip: "192.168.1.20"
 neon_ip: "192.168.1.60"
+neon_vm_ip: "192.168.1.69"
 pbs_ip: "192.168.1.62"
 immich_ip: "192.168.1.63"
 printer_ip: "192.168.1.29"       # Brother printer, DHCP-reserved on Livebox (MAC 48:45:E6:53:DE:D9)

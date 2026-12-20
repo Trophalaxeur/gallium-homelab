@@ -1,0 +1,12 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible (neon-runner). The hypervisor firewall (terraform/neon-vm.tf)
+# lets the VM reach the Kuma push port, where the Kuma UI also listens: only the
+# controller may use it. Rootless containers go out under the worker UID.
+flush ruleset
+
+table inet neon {
+  chain output {
+    type filter hook output priority filter; policy accept;
+    ip daddr {{ uptime_ip }} tcp dport 3001 meta skuid != {{ ansible_facts.getent_passwd['neon-control'][1] }} drop
+  }
+}

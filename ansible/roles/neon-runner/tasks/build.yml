@@ -1,0 +1,137 @@
+---
+# Pins: neon_runner_commit (sources), the Node SHA-256, the npm lockfile and the
+# base image digest in Containerfile.worker. The resulting image ID is what
+# worker.json runs, so a rebuild with different bytes cannot go unnoticed.
+- name: Download the pinned Node runtime
+  ansible.builtin.get_url:
+    url: "https://nodejs.org/dist/v{{ neon_runner_node_version }}/node-v{{ neon_runner_node_version }}-linux-x64.tar.xz"
+    checksum: "sha256:{{ neon_runner_node_sha256 }}"
+    dest: "/var/lib/neon/artifacts/node-v{{ neon_runner_node_version }}.tar.xz"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the pinned Node runtime
+  ansible.builtin.unarchive:
+    src: "/var/lib/neon/artifacts/node-v{{ neon_runner_node_version }}.tar.xz"
+    dest: "/opt/neon/node-v{{ neon_runner_node_version }}"
+    extra_opts:
+      - --strip-components=1
+    remote_src: true
+    owner: root
+    group: root
+    creates: "/opt/neon/node-v{{ neon_runner_node_version }}/bin/node"
+
+- name: Check that the Node runtime exposes SQLite
+  ansible.builtin.command:
+    argv:
+      - "/opt/neon/node-v{{ neon_runner_node_version }}/bin/node"
+      - --input-type=module
+      - -e
+      - import { DatabaseSync } from 'node:sqlite'; new DatabaseSync(':memory:').close()
+  changed_when: false
+
+- name: Fetch the pinned neon-agents sources
+  ansible.builtin.git:
+    repo: "{{ neon_runner_repo }}"
+    dest: "/opt/neon/src/{{ neon_runner_commit }}"
+    version: "{{ neon_runner_commit }}"
+    update: false
+
+- name: Copy the runner sources into a release directory
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/cp
+      - -a
+      - "/opt/neon/src/{{ neon_runner_commit }}/runner"
+      - "/opt/neon/releases/{{ neon_runner_commit }}"
+    creates: "/opt/neon/releases/{{ neon_runner_commit }}/package.json"
+
+# --ignore-scripts: no dependency needs an install script, and none runs as root.
+- name: Build the runner release
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      npm ci --ignore-scripts --no-audit --no-fund
+      npm run build
+      npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+      touch .neon-built
+    chdir: "/opt/neon/releases/{{ neon_runner_commit }}"
+    executable: /bin/bash
+    creates: "/opt/neon/releases/{{ neon_runner_commit }}/.neon-built"
+  environment:
+    PATH: "/opt/neon/node-v{{ neon_runner_node_version }}/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+- name: Select the runner release
+  ansible.builtin.file:
+    src: "/opt/neon/releases/{{ neon_runner_commit }}"
+    dest: /opt/neon/runner
+    state: link
+    owner: root
+    group: root
+  notify: Restart Neon services
+
+- name: Check the worker subordinate ID allocations
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/awk
+      - "-F:"
+      - '$1 == "neon-worker" && $3 >= 65536 { found=1 } END { exit !found }'
+      - "{{ item }}"
+  loop:
+    - /etc/subuid
+    - /etc/subgid
+  changed_when: false
+
+- name: Keep the worker user manager available at boot
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/loginctl
+      - enable-linger
+      - neon-worker
+    creates: /var/lib/systemd/linger/neon-worker
+
+- name: Start the worker user manager
+  ansible.builtin.systemd_service:
+    name: "user@{{ ansible_facts.getent_passwd['neon-worker'][1] }}.service"
+    state: started
+
+# sim runs the scripted agent (a scripted Codex App Server replaces codex);
+# hybrid and live run the real CLIs.
+- name: Build the worker image in the rootless store
+  vars:
+    neon_runner_worker_uid: "{{ ansible_facts.getent_passwd['neon-worker'][1] }}"
+    neon_runner_worker_target: "{{ 'scripted' if neon_runner_mode == 'sim' else 'worker' }}"
+    neon_runner_worker_tag: "localhost/neon-worker:{{ neon_runner_commit[:12] }}-{{ neon_runner_worker_target }}"
+    neon_runner_worker_podman: [/usr/sbin/runuser, -u, neon-worker, --, /usr/bin/podman]
+  environment:
+    HOME: /var/lib/neon/worker
+    XDG_RUNTIME_DIR: "/run/user/{{ neon_runner_worker_uid }}"
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ neon_runner_worker_uid }}/bus"
+  block:
+    - name: Determine whether the worker image is built
+      ansible.builtin.command:
+        argv: "{{ neon_runner_worker_podman + ['image', 'exists', neon_runner_worker_tag] }}"
+      register: neon_runner_image_before
+      changed_when: false
+      failed_when: neon_runner_image_before.rc not in [0, 1]
+
+    - name: Build the worker image from the pinned sources
+      ansible.builtin.command:
+        argv: >-
+          {{ neon_runner_worker_podman + ['build', '--pull=missing',
+             '--file', 'Containerfile.worker', '--target', neon_runner_worker_target,
+             '--tag', neon_runner_worker_tag, '.'] }}
+        chdir: "/opt/neon/src/{{ neon_runner_commit }}/runner"
+      when: neon_runner_image_before.rc == 1
+      changed_when: true
+
+    - name: Read the worker image ID
+      ansible.builtin.command:
+        argv: "{{ neon_runner_worker_podman + ['image', 'inspect', neon_runner_worker_tag] }}"
+      register: neon_runner_image_inspect
+      changed_when: false
+
+- name: Record the worker image ID
+  ansible.builtin.set_fact:
+    neon_runner_worker_image_id: "sha256:{{ (neon_runner_image_inspect.stdout | from_json | first).Id }}"

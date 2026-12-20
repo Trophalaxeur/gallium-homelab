@@ -1,0 +1,146 @@
+---
+title: "Neon runner VM"
+description: "Provision the neon VM, its network zone and the Neon runner, in simulated or live GitHub mode."
+---
+
+# Neon runner VM
+
+VM 109 `neon` (192.168.1.69, 2 vCPU, 4 GiB RAM, 30 GiB disk) runs the Neon controller and its rootless Podman worker.
+It replaces the `neon` LXC (101, Multica), which stays untouched until the VM takes over the `neon.*` names. Until
+then the VM answers to `neon-vm.lan` and `neon-vm.flefevre.fr`.
+The design lives in [neon-agents](https://github.com/Trophalaxeur/neon-agents) (`docs/neon/`, `runner/README.md`).
+
+| Piece | Where |
+|---|---|
+| Cluster firewall, Debian cloud image | `terraform/platform/`, platform token, `scripts/tf-platform.sh` |
+| VM, VM firewall (network zone) | `terraform/neon-vm.tf`, routine token, `scripts/tf.sh` |
+| DNS rewrites, PBS job (VMID 109), unattended upgrades | `ansible/playbook.yml` |
+| Runner, worker image, msmtp, nftables | `ansible/neon-runner.yml`, role `neon-runner`, settings in `ansible/group_vars/neon_vm/vars.yml` |
+
+Runner modes (`neon_runner_mode`):
+
+| Mode | GitHub | Agent | Credentials on the VM |
+|---|---|---|---|
+| `sim` | simulated, in `/var/lib/neon/sim` | scripted (image target `scripted`) | none |
+| `hybrid` | simulated | real Codex / Claude sessions (target `worker`) | provider sessions |
+| `live` | GitHub App on the real recette repository | real | provider sessions, App key |
+
+## Platform token (once, as root on gallium)
+
+Cluster-level changes need rights the routine Terraform token does not have. They go through a second token, used only
+by `terraform/platform/`.
+
+```bash
+pveum user add terraform-platform@pve --comment "Terraform platform resources"
+pveum role add TerraformPlatform -privs "Sys.Audit Sys.Modify"
+pveum role add TerraformPlatformStorage -privs "Datastore.Audit Datastore.AllocateTemplate"
+pveum acl modify / --user terraform-platform@pve --role TerraformPlatform
+pveum acl modify /storage/local --user terraform-platform@pve --role TerraformPlatformStorage
+pveum user token add terraform-platform@pve platform_token --privsep 0 --expire <epoch, one year>
+pveum role modify TerraformProv -privs "VM.GuestAgent.Audit" -append 1
+```
+
+Store the full `terraform-platform@pve!platform_token=<secret>` string as `proxmox_platform_api_token` in the infra
+vault (`ansible-vault edit --vault-id infra@scripts/vault-pass-client.sh secrets/infra.vault.yml`, from the repository
+root). Done on 2026-12-20; the token expires on 2027-12-20.
+
+## Provision
+
+Each apply follows a reviewed plan.
+
+1. Platform: `scripts/tf-platform.sh init`, then `plan` and `apply`. It enables the Proxmox firewall with every policy
+   left at ACCEPT and downloads the pinned Debian 13 genericcloud image to `local:import`. Right after the apply,
+   check `https://192.168.1.32:8006` and `ssh root@192.168.1.32` from thallium; the NUC console is the fallback.
+2. VM: `scripts/tf.sh plan` must only add the VM and its firewall options, IPSets and rules. After the apply, compare
+   the SSH host key printed on the VM console (Proxmox UI → 109 → Console) with the one `ssh debian@192.168.1.69`
+   offers.
+3. DNS, backups, updates, from `ansible/`:
+   `ansible-playbook playbook.yml --limit adguard` (rewrites),
+   `ansible-playbook playbook.yml --limit proxmox` (PBS job with 109),
+   `ansible-playbook playbook.yml --limit neon_vm` (unattended upgrades).
+4. Runner, from `ansible/`: `ansible-playbook neon-runner.yml --check`, then without `--check`. The first run installs
+   the packages, builds the runner and the worker image on the VM from `neon_runner_commit`, and leaves the services
+   stopped (`neon_runner_start: false`). In `sim` and `hybrid`, it also creates the simulated repository from the
+   runner's synthetic seed and pins `policySha` to its seed commit.
+5. Guest agent: the role installed `qemu-guest-agent`. Set `agent.enabled = true` in `terraform/neon-vm.tf`, plan and
+   apply (the VM reboots).
+
+## Network zone
+
+The Proxmox firewall on the VM NIC drops inbound traffic except SSH and HTTPS from the LAN, and outbound traffic to the
+LAN except DNS to AdGuard, the Kuma push port and the `neon-zone` IPSet (the VM itself for now). The Internet stays
+reachable over IPv4; IPv6 is dropped, and disabled inside the VM. In the VM, nftables lets only `neon-control` reach the
+Kuma push port, where the Kuma UI also listens.
+
+Check from the VM, then from inside a worker container (`worker_podman run`, below), before any provider login:
+
+| Target | Expected |
+|---|---|
+| `192.168.1.32:8006`, `192.168.1.66:8123`, `192.168.1.62:8007` | refused or timed out |
+| `192.168.1.65:3001` | refused for `neon-worker` and its containers, reachable as `neon-control` |
+| AdGuard DNS, `api.github.com`, `registry.npmjs.org`, `api.openai.com`, `smtp.gmail.com:587` | reachable |
+
+```bash
+curl -sS -m 5 -o /dev/null -w '%{http_code}\n' -k https://192.168.1.32:8006   # expect a timeout
+sudo -u neon-control curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://192.168.1.65:3001/   # expect a status code
+sudo -u neon-worker curl -sS -m 5 -o /dev/null http://192.168.1.65:3001/   # expect a failure
+```
+
+## Simulated mode
+
+Set `neon_runner_start: true` in `ansible/group_vars/neon_vm/vars.yml` and rerun `neon-runner.yml`. Drive the
+simulated GitHub as the maintainer (numeric ID 17 in `neon_runner_actor_ids`):
+
+```bash
+neon_sim() {
+  sudo -u neon-control env HOME=/var/lib/neon/control \
+    /opt/neon/node-v24.24.0/bin/node /opt/neon/runner/dist/src/cli.js sim "$@" --dir /var/lib/neon/sim
+}
+neon_sim issue --title "Document the fictional account status" --body "neon-sim: question"
+neon_sim comment --issue 1 --author 17 --body "/neon start"
+neon_sim show
+journalctl -u neon-controller.service -u neon-worker.service -f
+```
+
+The `neon-sim: question | red | outside | blocked` line of an issue body selects the scripted agent's behaviour
+(`runner/src/sim/script.ts`). Issues 1 to 5 are allowlisted. `neon_sim merge --pr <n>` merges a PR as the maintainer.
+
+## Provider sessions (hybrid and live)
+
+Set `neon_runner_mode: hybrid` and rerun the playbook: it builds the `worker` image target. Then sign in once, in the
+worker's rootless store. The subscription settings were checked on 2026-12-20 (ChatGPT Pro 100, credits off).
+
+```bash
+worker_uid=$(id -u neon-worker)
+worker_gid=$(id -g neon-worker)
+image=$(sudo python3 -c 'import json; print(json.load(open("/etc/neon/worker.json"))["image"])')
+worker_podman() {
+  sudo -u neon-worker env HOME=/var/lib/neon/worker \
+    XDG_RUNTIME_DIR="/run/user/$worker_uid" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$worker_uid/bus" podman "$@"
+}
+worker_podman run --rm -it --pull=never --userns=keep-id --user "$worker_uid:$worker_gid" -e HOME=/tmp \
+  -e CODEX_HOME=/auth -v /var/lib/neon/codex:/auth --entrypoint /usr/local/bin/codex "$image" login --device-auth
+```
+
+If the device-code login is refused, run `codex login` in the same container with `--network host` and open its
+localhost callback through `ssh -L 1455:127.0.0.1:1455 debian@neon-vm.lan`. Claude is a later fallback provider; its
+login follows the same pattern with `CLAUDE_CONFIG_DIR=/auth` mounted from `/var/lib/neon/claude`.
+
+Then check `worker_podman info` (rootless, cgroup v2) and `sudo -u neon-worker test ! -r /etc/neon/app.pem`.
+
+## Live mode (real recette repository)
+
+Install a private GitHub App on the recette repository only (Metadata read; Issues, Pull requests and Contents write;
+webhook off). Put its PEM in the apps vault as `vault_neon_github_app_pem` and set, in
+`ansible/group_vars/neon_vm/vars.yml`: `neon_runner_mode: live`, `neon_runner_app_id`, `neon_runner_installation_id`,
+the repository owner, name and numeric ID, `neon_runner_policy_sha` (approved commit holding `.neon/config.json`), the
+allowlisted issues and actor IDs. Start with `neon_runner_publish: false`, then enable publication once a healthy cycle
+is in the journal.
+
+## Upgrade and rollback
+
+Bump `neon_runner_commit` and rerun `neon-runner.yml`: the role builds `/opt/neon/releases/<commit>` and a worker
+image tagged with the commit, then switches `/opt/neon/runner` and `worker.json` and restarts the services. Before an
+upgrade, wait until no worker container runs (`worker_podman ps`). Older releases stay on disk: a rollback is the
+previous commit in the vars file. SQLite state, the simulated GitHub and the provider sessions are kept across both.

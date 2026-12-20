@@ -1,0 +1,24 @@
+---
+# Neon runner on the neon VM (docs/neon.md). The VM comes from terraform/neon-vm.tf;
+# AdGuard, PBS and unattended upgrades for it are in playbook.yml.
+- name: Deploy the Neon runner
+  hosts: neon_vm
+  become: true
+  gather_facts: false   # gather AFTER known_hosts, as in playbook.yml
+
+  pre_tasks:
+    - name: Accept host key
+      ansible.builtin.known_hosts:
+        name: "{{ ansible_host }}"
+        key: "{{ lookup('pipe', 'ssh-keyscan -q -T 5 -t ed25519 ' + ansible_host) }}"
+        state: present
+      delegate_to: localhost
+      become: false
+      tags: always
+
+    - name: Gather facts
+      ansible.builtin.gather_facts:
+      tags: always
+
+  roles:
+    - neon-runner

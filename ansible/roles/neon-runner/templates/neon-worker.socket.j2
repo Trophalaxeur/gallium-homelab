@@ -1,8 +1,8 @@
 [Unit]
-Description=Neon minimal private worker socket
+Description=Neon private worker socket
 
 [Socket]
-ListenStream=/run/neon-poc/worker.sock
+ListenStream=/run/neon/worker.sock
 SocketUser=neon-control
 SocketGroup=neon-control
 SocketMode=0600

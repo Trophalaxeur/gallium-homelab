@@ -96,6 +96,13 @@ filtering:
     - domain: neon.flefevre.fr
       answer: "{{ neon_ip }}"
       enabled: true
+    # VM neon, temporary names until it takes over neon.* from the LXC.
+    - domain: neon-vm.lan
+      answer: "{{ neon_vm_ip }}"
+      enabled: true
+    - domain: neon-vm.flefevre.fr
+      answer: "{{ neon_vm_ip }}"
+      enabled: true
     - domain: pbs.lan
       answer: "{{ pbs_ip }}"
       enabled: true

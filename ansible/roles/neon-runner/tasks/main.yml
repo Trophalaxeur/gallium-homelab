@@ -1,0 +1,279 @@
+---
+- name: Validate runner settings
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Debian'
+      - ansible_facts.architecture == 'x86_64'
+      - ansible_facts.virtualization_role == 'guest'
+      - ansible_facts.virtualization_type == 'kvm'
+      - neon_runner_mode in ['sim', 'hybrid', 'live']
+      - neon_runner_node_version is match('^24[.][0-9]+[.][0-9]+$')
+      - neon_runner_node_sha256 is match('^[a-f0-9]{64}$')
+      - neon_runner_commit is match('^[a-f0-9]{40}$')
+      - neon_runner_project_owner is match('^[A-Za-z0-9-]+$')
+      - neon_runner_project_name is match('^[A-Za-z0-9_.-]+$')
+      - neon_runner_project_id | int > 0
+      - neon_runner_issue_numbers | length > 0
+      - neon_runner_actor_ids | length > 0
+    fail_msg: Supply the runner settings described in docs/neon.md.
+
+- name: Validate the GitHub App settings
+  ansible.builtin.assert:
+    that:
+      - neon_runner_app_id | int > 0
+      - neon_runner_installation_id | int > 0
+      - neon_runner_policy_sha is match('^[a-f0-9]{40}$')
+      - vault_neon_github_app_pem | default('') | length > 0
+    fail_msg: live mode needs the App IDs, the approved policy commit and vault_neon_github_app_pem.
+  no_log: true
+  when: neon_runner_mode == 'live'
+
+- name: Install base packages for the runner VM
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - dbus-user-session
+      - fuse-overlayfs
+      - git
+      - msmtp
+      - nftables
+      - podman
+      - qemu-guest-agent
+      - slirp4netns
+      - uidmap
+      - xz-utils
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Proxmox drops the VM's IPv6 traffic (terraform/neon-vm.tf); disabling it here
+# avoids slow fallbacks from tools that try IPv6 first.
+- name: Disable IPv6
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/90-neon-no-ipv6.conf
+    content: |
+      net.ipv6.conf.all.disable_ipv6 = 1
+      net.ipv6.conf.default.disable_ipv6 = 1
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply sysctl settings
+
+- name: Create runner service groups
+  ansible.builtin.group:
+    name: "{{ item }}"
+    system: true
+    state: present
+  loop:
+    - neon-control
+    - neon-worker
+    - neon-spool
+
+- name: Create controller identity
+  ansible.builtin.user:
+    name: neon-control
+    group: neon-control
+    system: true
+    shell: /usr/sbin/nologin
+    home: /var/lib/neon/control
+    create_home: false
+    password_lock: true
+    groups: neon-spool
+    state: present
+
+- name: Create rootless worker identity with subordinate UID allocation
+  ansible.builtin.user:
+    name: neon-worker
+    group: neon-worker
+    shell: /usr/sbin/nologin
+    home: /var/lib/neon/worker
+    create_home: false
+    password_lock: true
+    groups: neon-spool
+    state: present
+
+- name: Create runner paths
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: /etc/neon, owner: root, group: root, mode: "0755"}
+    - {path: /opt/neon, owner: root, group: root, mode: "0755"}
+    - {path: "/opt/neon/node-v{{ neon_runner_node_version }}", owner: root, group: root, mode: "0755"}
+    - {path: /opt/neon/src, owner: root, group: root, mode: "0755"}
+    - {path: /opt/neon/releases, owner: root, group: root, mode: "0755"}
+    - {path: /var/lib/neon, owner: root, group: root, mode: "0755"}
+    - {path: /var/lib/neon/artifacts, owner: root, group: root, mode: "0755"}
+    - {path: /var/lib/neon/control, owner: neon-control, group: neon-control, mode: "0700"}
+    - {path: /var/lib/neon/spool, owner: neon-control, group: neon-spool, mode: "2750"}
+    - {path: /var/lib/neon/worker, owner: neon-worker, group: neon-worker, mode: "0700"}
+    - {path: /var/lib/neon/codex, owner: neon-worker, group: neon-worker, mode: "0700"}
+    - {path: /var/lib/neon/claude, owner: neon-worker, group: neon-worker, mode: "0700"}
+  when: not ansible_check_mode or item.owner == 'root'
+
+- name: Create the simulated GitHub directory
+  ansible.builtin.file:
+    path: /var/lib/neon/sim
+    state: directory
+    owner: neon-control
+    group: neon-control
+    mode: "0700"
+  when:
+    - neon_runner_mode != 'live'
+    - not ansible_check_mode
+
+- name: Read the service UIDs
+  ansible.builtin.getent:
+    database: passwd
+  when: not ansible_check_mode
+
+# The Kuma UI listens on the push port: only the controller may reach it.
+# Rootless containers send through slirp4netns under the worker UID.
+- name: Restrict the Kuma push port to the controller
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0755"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Reload nftables
+  when: not ansible_check_mode
+
+- name: Enable nftables at boot
+  ansible.builtin.systemd_service:
+    name: nftables.service
+    enabled: true
+    state: started
+
+- name: Install the mail relay for the controller
+  ansible.builtin.template:
+    src: msmtprc.j2
+    dest: /etc/msmtprc
+    owner: root
+    group: neon-control
+    mode: "0640"
+  no_log: true
+  diff: false
+  when: not ansible_check_mode
+
+- name: Build the runner and the worker image
+  ansible.builtin.import_tasks: build.yml
+  when: not ansible_check_mode
+
+- name: Prepare the simulated GitHub
+  when:
+    - neon_runner_mode != 'live'
+    - not ansible_check_mode
+  environment:
+    HOME: /var/lib/neon/control
+  block:
+    - name: Create the simulated repository from the runner's synthetic seed
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/runuser
+          - -u
+          - neon-control
+          - --
+          - "/opt/neon/node-v{{ neon_runner_node_version }}/bin/node"
+          - /opt/neon/runner/dist/src/cli.js
+          - sim
+          - init
+          - --dir
+          - /var/lib/neon/sim
+          - --owner
+          - "{{ neon_runner_project_owner }}"
+          - --name
+          - "{{ neon_runner_project_name }}"
+          - --id
+          - "{{ neon_runner_project_id }}"
+        creates: /var/lib/neon/sim/github.db
+
+    # The seed commit is the root of main: merges in the simulation never move it.
+    - name: Read the seed commit of the simulated repository
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/runuser
+          - -u
+          - neon-control
+          - --
+          - /usr/bin/git
+          - --git-dir
+          - /var/lib/neon/sim/remote.git
+          - rev-list
+          - --max-parents=0
+          - main
+      register: neon_runner_seed
+      changed_when: false
+
+- name: Select the approved policy commit
+  ansible.builtin.set_fact:
+    neon_runner_effective_policy_sha: >-
+      {{ neon_runner_policy_sha if neon_runner_mode == 'live' else neon_runner_seed.stdout | trim }}
+  when: not ansible_check_mode
+
+- name: Install runner configuration
+  when: not ansible_check_mode
+  block:
+    - name: Install GitHub App key for the controller
+      ansible.builtin.copy:
+        content: "{{ vault_neon_github_app_pem }}"
+        dest: /etc/neon/app.pem
+        owner: root
+        group: neon-control
+        mode: "0640"
+      no_log: true
+      diff: false
+      when: neon_runner_mode == 'live'
+
+    - name: Render runtime configuration
+      ansible.builtin.template:
+        src: "{{ item.src }}"
+        dest: "/etc/neon/{{ item.dest }}"
+        owner: root
+        group: "{{ item.group }}"
+        mode: "0640"
+      loop:
+        - {src: config.json.j2, dest: config.json, group: neon-control}
+        - {src: worker.json.j2, dest: worker.json, group: neon-worker}
+      notify: Restart Neon services
+
+    - name: Install service units
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - neon-worker.socket
+        - neon-worker.service
+        - neon-controller.service
+      notify: Restart Neon services
+
+    - name: Disable and stop runner units in order
+      ansible.builtin.systemd_service:
+        name: "{{ item.unit }}"
+        enabled: "{{ item.enabled | default(omit) }}"
+        state: stopped
+        daemon_reload: true
+      loop:
+        - {unit: neon-controller.service, enabled: false}
+        - {unit: neon-worker.socket, enabled: false}
+        - {unit: neon-worker.service}
+      when: not neon_runner_start | bool
+
+    - name: Enable the configured runner
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        daemon_reload: true
+        enabled: true
+        state: started
+      loop:
+        - neon-worker.socket
+        - neon-controller.service
+      when: neon_runner_start | bool

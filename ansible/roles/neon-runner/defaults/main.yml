@@ -1,0 +1,31 @@
+---
+# sim: simulated GitHub + scripted agent image (no model call, no GitHub write).
+# hybrid: simulated GitHub + real Codex/Claude sessions.
+# live: GitHub App on the real recette repository.
+neon_runner_mode: sim
+neon_runner_start: false
+neon_runner_publish: false
+neon_runner_poll_ms: 45000
+
+neon_runner_node_version: "24.24.0"
+neon_runner_node_sha256: "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17"
+
+# The runner and the worker image are built on the VM from this commit.
+neon_runner_repo: "https://github.com/Trophalaxeur/neon-agents.git"
+neon_runner_commit: ""
+
+# In sim and hybrid, the role creates the simulated repository from the runner's
+# synthetic seed (runner/fixtures/recette) and pins policySha to its seed commit.
+neon_runner_project_owner: neon-sim
+neon_runner_project_name: shelf
+neon_runner_project_id: 4242
+neon_runner_base_ref: main
+neon_runner_issue_numbers: [1, 2, 3, 4, 5]
+# Numeric GitHub user IDs allowed to command Neon (17 = the scenarios' maintainer).
+neon_runner_actor_ids: [17]
+
+# live only: GitHub App and approved policy commit of the real repository.
+# The App key is vault_neon_github_app_pem in the apps vault.
+neon_runner_policy_sha: ""
+neon_runner_app_id: 0
+neon_runner_installation_id: 0
