@@ -60,6 +60,23 @@
     mode: "0644"
   notify: Apply sysctl settings
 
+# systemd-networkd re-enables IPv6 on the links it manages: netplan (cloud-init's
+# renderer) must drop link-local addresses and router advertisements on eth0 too.
+- name: Disable IPv6 on the cloud-init interface
+  ansible.builtin.copy:
+    dest: /etc/netplan/90-neon-no-ipv6.yaml
+    content: |
+      network:
+        version: 2
+        ethernets:
+          eth0:
+            link-local: []
+            accept-ra: false
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Apply netplan
+
 - name: Create runner service groups
   ansible.builtin.group:
     name: "{{ item }}"
