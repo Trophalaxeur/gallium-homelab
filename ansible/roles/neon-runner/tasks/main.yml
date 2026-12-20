@@ -109,6 +109,7 @@
     - {path: /var/lib/neon, owner: root, group: root, mode: "0755"}
     - {path: /var/lib/neon/artifacts, owner: root, group: root, mode: "0755"}
     - {path: /var/lib/neon/control, owner: neon-control, group: neon-control, mode: "0700"}
+    - {path: /var/lib/neon/control/git, owner: neon-control, group: neon-control, mode: "0700"}
     - {path: /var/lib/neon/spool, owner: neon-control, group: neon-spool, mode: "2750"}
     - {path: /var/lib/neon/worker, owner: neon-worker, group: neon-worker, mode: "0700"}
     - {path: /var/lib/neon/codex, owner: neon-worker, group: neon-worker, mode: "0700"}

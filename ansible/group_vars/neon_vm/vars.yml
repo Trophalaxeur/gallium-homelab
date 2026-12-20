@@ -2,6 +2,8 @@
 # Runner settings for the neon VM (roles/neon-runner/defaults/main.yml lists them all).
 # Simulated GitHub and scripted agent until the real recette repository (M4).
 neon_runner_mode: sim
-neon_runner_start: false
+neon_runner_start: true
+# Writes go to the simulated GitHub only in sim and hybrid.
+neon_runner_publish: true
 # neon-agents commit the runner and the worker image are built from.
 neon_runner_commit: "350e0022fd58997782a00c76c8d537daf91f5d5c"
