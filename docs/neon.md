@@ -107,10 +107,13 @@ The `neon-sim: question | red | outside | blocked` line of an issue body selects
 
 ## Provider sessions (hybrid and live)
 
-Set `neon_runner_mode: hybrid` and rerun the playbook: it builds the `worker` image target. Then sign in once, in the
-worker's rootless store. The subscription settings were checked on 2026-12-20 (ChatGPT Pro 100, credits off).
+Set `neon_runner_mode: hybrid` and rerun the playbook: it builds the `worker` image target and writes
+`/var/lib/neon/codex/config.toml` (`cli_auth_credentials_store = "file"`: the containers have no keyring). Then sign in
+once, in the worker's rootless store, from an interactive session (`ssh -t debian@neon-vm.lan`). The subscription
+settings were checked on 2026-12-20 (ChatGPT Pro 100, credits off).
 
 ```bash
+cd /   # podman fails when the current directory is unreadable by neon-worker
 worker_uid=$(id -u neon-worker)
 worker_gid=$(id -g neon-worker)
 image=$(sudo python3 -c 'import json; print(json.load(open("/etc/neon/worker.json"))["image"])')
@@ -119,13 +122,23 @@ worker_podman() {
     XDG_RUNTIME_DIR="/run/user/$worker_uid" \
     DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$worker_uid/bus" podman "$@"
 }
-worker_podman run --rm -it --pull=never --userns=keep-id --user "$worker_uid:$worker_gid" -e HOME=/tmp \
-  -e CODEX_HOME=/auth -v /var/lib/neon/codex:/auth --entrypoint /usr/local/bin/codex "$image" login --device-auth
+# Same network and mounts as the runner's Codex containers.
+codex_run() {
+  worker_podman run --rm -it --pull=never --userns=keep-id --user "$worker_uid:$worker_gid" -e HOME=/tmp \
+    -e CODEX_HOME=/auth -v /var/lib/neon/codex:/auth "$@"
+}
+codex_run --network slirp4netns:allow_host_loopback=false --entrypoint /usr/local/bin/codex "$image" login --device-auth
 ```
 
-If the device-code login is refused, run `codex login` in the same container with `--network host` and open its
-localhost callback through `ssh -L 1455:127.0.0.1:1455 debian@neon-vm.lan`. Claude is a later fallback provider; its
-login follows the same pattern with `CLAUDE_CONFIG_DIR=/auth` mounted from `/var/lib/neon/claude`.
+Open the printed URL on any device, sign in to ChatGPT and enter the code. If the device-code login is refused, use the
+browser callback through a tunnel: `ssh -L 1455:127.0.0.1:1455 debian@neon-vm.lan` from thallium, then on the VM
+`codex_run --network host --entrypoint /usr/local/bin/codex "$image" login`, and open the printed URL in thallium's
+browser. Check with `codex_run --network slirp4netns:allow_host_loopback=false --entrypoint /usr/local/bin/codex "$image" login status`
+and `sudo ls -l /var/lib/neon/codex` (`auth.json` owned by `neon-worker`, mode 0600). Never print `auth.json`: it holds
+the tokens. `codex logout` the same way, or the ChatGPT session list, revokes the session.
+
+Claude is a later fallback provider; its login follows the same pattern with `CLAUDE_CONFIG_DIR=/auth` mounted from
+`/var/lib/neon/claude`.
 
 Then check `worker_podman info` (rootless, cgroup v2) and `sudo -u neon-worker test ! -r /etc/neon/app.pem`.
 

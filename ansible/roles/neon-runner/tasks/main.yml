@@ -133,6 +133,18 @@
     - {path: /var/lib/neon/claude, owner: neon-worker, group: neon-worker, mode: "0700"}
   when: not ansible_check_mode or item.owner == 'root'
 
+# Codex keeps its ChatGPT login in CODEX_HOME/auth.json: there is no keyring in
+# the containers. Read by the login container and by every Codex run.
+- name: Keep Codex credentials in the worker's private directory
+  ansible.builtin.copy:
+    dest: /var/lib/neon/codex/config.toml
+    content: |
+      cli_auth_credentials_store = "file"
+    owner: neon-worker
+    group: neon-worker
+    mode: "0600"
+  when: not ansible_check_mode
+
 - name: Create the simulated GitHub directory
   ansible.builtin.file:
     path: /var/lib/neon/sim

@@ -1,7 +1,7 @@
 ---
 # Runner settings for the neon VM (roles/neon-runner/defaults/main.yml lists them all).
-# Simulated GitHub and scripted agent until the real recette repository (M4).
-neon_runner_mode: sim
+# Simulated GitHub until the real recette repository (M4); hybrid = real Codex sessions.
+neon_runner_mode: hybrid
 neon_runner_start: true
 # Writes go to the simulated GitHub only in sim and hybrid.
 neon_runner_publish: true
