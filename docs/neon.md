@@ -193,3 +193,5 @@ Bump `neon_runner_commit` and rerun `neon-runner.yml`: the role builds `/opt/neo
 image tagged with the commit, then switches `/opt/neon/runner` and `worker.json` and restarts the services. Before an
 upgrade, wait until no worker container runs (`worker_podman ps`). Older releases stay on disk: a rollback is the
 previous commit in the vars file. SQLite state, the simulated GitHub and the provider sessions are kept across both.
+State migrations are one-way: once a release has moved the state to a newer schema (`PRAGMA user_version`), the
+releases before it cannot run on it, so their worker images may be pruned (the role rebuilds a missing image).
