@@ -5,6 +5,8 @@
 # DNS key stays on adguard, and adguard's daily `acme.sh --cron` renews and
 # re-pushes. The deploy keypair comes from the first play of neon-runner.yml.
 
+# EC-384: acme.sh (since its 2026-12 update on adguard) refuses a new EC-256
+# key without --force.
 - name: Issue certificate for {{ neon_dashboard_domain }}
   ansible.builtin.command: >
     /root/.acme.sh/acme.sh --issue
@@ -12,7 +14,7 @@
     --dns dns_online
     --server letsencrypt
     --accountemail {{ acme_email }}
-    --keylength ec-256
+    --keylength ec-384
   environment:
     HOME: /root
     ONLINE_API_KEY: "{{ online_api_key }}"
