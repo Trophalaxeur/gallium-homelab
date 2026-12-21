@@ -137,11 +137,15 @@
 
 # Codex keeps its ChatGPT login in CODEX_HOME/auth.json: there is no keyring in
 # the containers. Read by the login container and by every Codex run.
+# Codex adds its own settings to this file: only this key is managed. It goes
+# first because TOML top-level keys must precede any table.
 - name: Keep Codex credentials in the worker's private directory
-  ansible.builtin.copy:
-    dest: /var/lib/neon/codex/config.toml
-    content: |
-      cli_auth_credentials_store = "file"
+  ansible.builtin.lineinfile:
+    path: /var/lib/neon/codex/config.toml
+    regexp: '^cli_auth_credentials_store\s*='
+    line: 'cli_auth_credentials_store = "file"'
+    insertbefore: BOF
+    create: true
     owner: neon-worker
     group: neon-worker
     mode: "0600"
