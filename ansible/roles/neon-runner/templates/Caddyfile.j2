@@ -1,0 +1,28 @@
+# Managed by Ansible (neon-runner role) — do not edit on the host.
+#
+# Neon's read-only dashboard, regenerated every minute by neon-dashboard.timer.
+# LAN only (Proxmox firewall on the VM NIC). A client certificate signed by the
+# homelab client CA and listed in client-certs.pem is required: no certificate,
+# or a removed one, and the TLS handshake fails before any HTTP. Server
+# certificate issued on adguard and pushed here (neon-cert role).
+#
+# The pages carry no script and load nothing external; the policy below keeps
+# it that way. No `log` directive: nothing to record about a read-only page.
+{{ neon_dashboard_domain }} {
+    tls /etc/caddy/cert/cert.pem /etc/caddy/cert/key.pem {
+        client_auth {
+            mode require_and_verify
+            trust_pool file /etc/caddy/mtls/client-ca.pem
+            verifier leaf {
+                file /etc/caddy/mtls/client-certs.pem
+            }
+        }
+    }
+    header {
+        Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+    root * /var/lib/neon/dashboard
+    file_server
+}

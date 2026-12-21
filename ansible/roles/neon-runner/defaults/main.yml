@@ -12,6 +12,9 @@ neon_runner_mail_from: "neon@flefevre.fr"
 # Model and reasoning effort per provider, e.g. {codex: {model: <id>, effort: medium}};
 # empty keeps each provider's own default (per-role routing comes with M2).
 neon_runner_models: {}
+# Client CA and allowed device certificates for the dashboard: palladium's, so
+# one device list serves both hosts.
+neon_runner_mtls_files: "{{ playbook_dir }}/roles/palladium/files"
 
 neon_runner_node_version: "24.24.0"
 neon_runner_node_sha256: "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17"

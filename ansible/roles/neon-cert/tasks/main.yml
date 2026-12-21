@@ -1,0 +1,45 @@
+---
+# Issues the Let's Encrypt certificate for {{ neon_dashboard_domain }} ON THE
+# ADGUARD LXC and pushes it to the neon VM over SSH, as uptime-cert does (the
+# rationale and the known-hosts refresh are explained there): the Online.net
+# DNS key stays on adguard, and adguard's daily `acme.sh --cron` renews and
+# re-pushes. The deploy keypair comes from the first play of neon-runner.yml.
+
+- name: Issue certificate for {{ neon_dashboard_domain }}
+  ansible.builtin.command: >
+    /root/.acme.sh/acme.sh --issue
+    -d {{ neon_dashboard_domain }}
+    --dns dns_online
+    --server letsencrypt
+    --accountemail {{ acme_email }}
+    --keylength ec-256
+  environment:
+    HOME: /root
+    ONLINE_API_KEY: "{{ online_api_key }}"
+  register: acme_issue_neon
+  failed_when: acme_issue_neon.rc not in [0, 2]
+  changed_when: acme_issue_neon.changed and acme_issue_neon.rc == 0
+  no_log: true
+  args:
+    creates: /root/.acme.sh/{{ neon_dashboard_domain }}_ecc/{{ neon_dashboard_domain }}.cer
+
+- name: Refresh adguard's known host key for the neon VM
+  ansible.builtin.known_hosts:
+    path: /root/.ssh/known_hosts
+    name: "{{ neon_vm_ip }}"
+    key: "{{ lookup('pipe', 'ssh-keyscan -q -T 5 -t ed25519 ' + neon_vm_ip) }}"
+    state: present
+
+- name: Deploy certificate to the neon VM over SSH (and restart Caddy)
+  ansible.builtin.command: /root/.acme.sh/acme.sh --deploy -d {{ neon_dashboard_domain }} --deploy-hook ssh
+  environment:
+    HOME: /root
+    DEPLOY_SSH_USER: certdeploy
+    DEPLOY_SSH_SERVER: "{{ neon_vm_ip }}"
+    DEPLOY_SSH_CMD: ssh -i /root/.ssh/neon-cert-deploy -o StrictHostKeyChecking=accept-new
+    DEPLOY_SSH_FULLCHAIN: /etc/caddy/cert/cert.pem
+    DEPLOY_SSH_KEYFILE: /etc/caddy/cert/key.pem
+    DEPLOY_SSH_BACKUP: "no"
+    DEPLOY_SSH_REMOTE_CMD: chmod 640 /etc/caddy/cert/key.pem && sudo systemctl restart caddy
+  changed_when: false
+  no_log: true

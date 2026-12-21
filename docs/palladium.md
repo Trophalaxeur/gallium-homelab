@@ -329,6 +329,8 @@ Allowed today: `pixel-8` (Android phone) and `thallium` (Firefox).
 - **Revoke** (lost phone, retired laptop): delete
   `ansible/roles/palladium/files/client-certs/<device>.pem`, commit, re-run
   `--limit palladium`. The certificate is refused from the next connection on.
+  The Neon dashboard trusts the same list: re-run `neon-runner.yml` too
+  ([neon.md](neon.md)).
 - **Renew**: device certificates last 2 years
   (`openssl x509 -in <pem> -noout -enddate`); the first ones expire on
   2028-10-28. Follow [Add a device](#add-a-device) with the same name: the new

@@ -16,6 +16,7 @@ The design lives in [neon-agents](https://github.com/Trophalaxeur/neon-agents) (
 | VM, VM firewall (network zone) | `terraform/neon-vm.tf`, routine token, `scripts/tf.sh` |
 | DNS rewrites, PBS job (VMID 109), unattended upgrades | `ansible/playbook.yml` |
 | Runner, worker image, msmtp, nftables | `ansible/neon-runner.yml`, role `neon-runner`, settings in `ansible/group_vars/neon_vm/vars.yml` |
+| Dashboard over HTTPS: Caddy, mTLS, certificate | `ansible/neon-runner.yml`, role `neon-runner` (`tasks/dashboard.yml`) on the VM, role `neon-cert` on adguard |
 
 Runner modes (`neon_runner_mode`):
 
@@ -169,8 +170,13 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
 - **Unit failures.** Five controller failures in ten minutes, or a worker failure, start `neon-failure@<unit>`, which
   pushes `down` and mails.
 - **Dashboard.** `neon-dashboard.timer` regenerates `/var/lib/neon/dashboard` every minute (index, one report per
-  run, hypothesis register, refusals). Until it is served over HTTPS, copy it from thallium:
-  `ssh debian@neon-vm.lan sudo tar -C /var/lib/neon/dashboard -c . | tar -x -C <dir>`.
+  run, hypothesis register, refusals). Caddy serves it read-only at `https://neon-vm.flefevre.fr` (LAN only,
+  `neon-vm.flefevre.fr` until LXC 101 is retired) and requires a client certificate: the client CA and the device
+  list are palladium's (`roles/palladium/files`, [palladium.md](palladium.md#add-a-device)), so a device that reaches
+  Home Assistant from outside also reads the dashboard, and revoking it there then re-running `neon-runner.yml`
+  revokes it here. The server certificate is issued on adguard (`neon-cert` role, acme.sh DNS-01) and pushed to the
+  VM's `certdeploy` user, which may only restart Caddy; that is why `neon-runner.yml` also runs on adguard
+  (`--limit neon_vm` skips it). Caddy reads the files through the `neon-dashboard` group, not `neon-control`.
 
 ## Live mode (real recette repository)
 

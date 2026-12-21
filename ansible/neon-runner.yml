@@ -1,6 +1,45 @@
 ---
 # Neon runner on the neon VM (docs/neon.md). The VM comes from terraform/neon-vm.tf;
 # AdGuard, PBS and unattended upgrades for it are in playbook.yml.
+#
+# adguard takes part for the dashboard certificate: the first play makes the
+# deploy key, the last one issues and pushes the certificate. `--limit neon_vm`
+# skips both (the VM keeps its current certificate and authorized key).
+
+# Same mechanism as the keypairs in playbook.yml's adguard play: the private
+# half is born on adguard and stays there.
+- name: Prepare the dashboard certificate deploy key (adguard)
+  hosts: adguard
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Accept host key
+      ansible.builtin.known_hosts:
+        name: "{{ ansible_host }}"
+        key: "{{ lookup('pipe', 'ssh-keyscan -q -T 5 -t ed25519 ' + ansible_host) }}"
+        state: present
+      delegate_to: localhost
+      become: false
+
+  tasks:
+    - name: Generate adguard→neon cert deploy keypair
+      ansible.builtin.command: ssh-keygen -t ed25519 -f /root/.ssh/neon-cert-deploy -N "" -C "acme deploy adguard->neon"
+      args:
+        creates: /root/.ssh/neon-cert-deploy
+
+    # The key does not exist yet in a check run on a fresh adguard.
+    - name: Read the neon cert deploy public key
+      ansible.builtin.slurp:
+        src: /root/.ssh/neon-cert-deploy.pub
+      register: neon_cert_deploy_pub
+      when: not ansible_check_mode
+
+    - name: Expose the neon cert deploy public key to the neon play
+      ansible.builtin.set_fact:
+        neon_cert_deploy_pubkey: "{{ neon_cert_deploy_pub.content | b64decode | trim }}"
+      when: not ansible_check_mode
+
 - name: Deploy the Neon runner
   hosts: neon_vm
   become: true
@@ -22,3 +61,11 @@
 
   roles:
     - neon-runner
+
+# After the VM play, so certdeploy, Caddy and /etc/caddy/cert exist there.
+- name: Issue + deploy the Neon dashboard TLS certificate (from adguard)
+  hosts: adguard
+  become: true
+  gather_facts: false
+  roles:
+    - neon-cert
