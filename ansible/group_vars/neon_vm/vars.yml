@@ -5,5 +5,7 @@ neon_runner_mode: hybrid
 neon_runner_start: true
 # Writes go to the simulated GitHub only in sim and hybrid.
 neon_runner_publish: true
+# Simulated issues the POC controller may act on (schema maximum: 10).
+neon_runner_issue_numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 # neon-agents commit the runner and the worker image are built from.
 neon_runner_commit: "350e0022fd58997782a00c76c8d537daf91f5d5c"
