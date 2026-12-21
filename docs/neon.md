@@ -102,8 +102,8 @@ neon_sim show
 journalctl -u neon-controller.service -u neon-worker.service -f
 ```
 
-The `neon-sim: question | red | outside | blocked` line of an issue body selects the scripted agent's behaviour
-(`runner/src/sim/script.ts`). Issues 1 to 5 are allowlisted. `neon_sim merge --pr <n>` merges a PR as the maintainer.
+The `neon-sim: question | red | outside | blocked | assume | leak` line of an issue body selects the scripted agent's behaviour
+(`runner/src/sim/script.ts`). Issues 1 to 10 are allowlisted on the VM. `neon_sim merge --pr <n>` merges a PR as the maintainer.
 
 ## Provider sessions (hybrid and live)
 
@@ -141,6 +141,36 @@ Claude is a later fallback provider; its login follows the same pattern with `CL
 `/var/lib/neon/claude`.
 
 Then check `worker_podman info` (rootless, cgroup v2) and `sudo -u neon-worker test ! -r /etc/neon/app.pem`.
+
+## Journal, alerts and dashboard
+
+The controller journals every transition in its SQLite state (schema 2, migrated in place from 1 when it starts).
+Operator commands run as `neon-control` and read `/etc/neon/config.json`:
+
+```bash
+neon() {
+  sudo -u neon-control env HOME=/var/lib/neon/control \
+    /opt/neon/node-v24.24.0/bin/node /opt/neon/runner/dist/src/cli.js "$@" --config /etc/neon/config.json
+}
+neon trace list --issue 1                       # runs, and refused commands that never became a run
+neon trace show <run id> --out /tmp/run.html    # self-contained report; --format json for the export
+neon admin status                               # pause flag and freeze marker
+neon admin pause --reason "maintenance"         # no new run or effect; effects in flight are reconciled
+neon admin resume --reason "done"               # also clears a freeze, after journaling the resume
+```
+
+- **Alerts.** Mails go from `neon_runner_mail_from` to `neon_admin_email` through `/etc/msmtprc`. Kuma is used once a
+  push monitor exists: create the push monitor "neon" in Uptime Kuma (heartbeat interval a few minutes, longer than
+  `neon_runner_poll_ms`), store its token as `vault_kuma_push_neon` in the apps vault, rerun `neon-runner.yml`. The
+  controller pushes `up` after each healthy tick and `down` when it is frozen, paused by a circuit breaker or when the
+  GitHub poll is stale; Kuma alerts when the pushes stop.
+- **Freeze.** A failed state write leaves `/var/lib/neon/control/state.sqlite.frozen` (cause inside), pushes `down`
+  and sends one mail. Nothing starts until the cause is fixed and `neon admin resume` is run.
+- **Unit failures.** Five controller failures in ten minutes, or a worker failure, start `neon-failure@<unit>`, which
+  pushes `down` and mails.
+- **Dashboard.** `neon-dashboard.timer` regenerates `/var/lib/neon/dashboard` every minute (index, one report per
+  run, hypothesis register, refusals). Until it is served over HTTPS, copy it from thallium:
+  `ssh debian@neon-vm.lan sudo tar -C /var/lib/neon/dashboard -c . | tar -x -C <dir>`.
 
 ## Live mode (real recette repository)
 

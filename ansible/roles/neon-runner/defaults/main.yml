@@ -6,6 +6,12 @@ neon_runner_mode: sim
 neon_runner_start: false
 neon_runner_publish: false
 neon_runner_poll_ms: 45000
+# Heads-up mails (msmtp) go from this address to neon_admin_email. The Kuma push
+# monitor is used once vault_kuma_push_neon exists in the apps vault.
+neon_runner_mail_from: "neon@flefevre.fr"
+# Model and reasoning effort per provider, e.g. {codex: {model: <id>, effort: medium}};
+# empty keeps each provider's own default (per-role routing comes with M2).
+neon_runner_models: {}
 
 neon_runner_node_version: "24.24.0"
 neon_runner_node_sha256: "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17"

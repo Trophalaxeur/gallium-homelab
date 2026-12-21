@@ -3,6 +3,10 @@ Description=Neon controller
 After=network-online.target neon-worker.socket
 Wants=network-online.target
 Requires=neon-worker.socket
+# Five failures in ten minutes leave the unit failed: neon-failure@ pushes Kuma down and mails.
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+OnFailure=neon-failure@%n.service
 
 [Service]
 Type=simple

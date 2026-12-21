@@ -4,6 +4,7 @@ Description=Neon rootless Podman worker
 After=network-online.target user@{{ uid }}.service
 Wants=network-online.target
 Requires=user@{{ uid }}.service
+OnFailure=neon-failure@%n.service
 
 [Service]
 Type=simple

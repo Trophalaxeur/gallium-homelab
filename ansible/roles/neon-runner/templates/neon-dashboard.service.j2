@@ -1,0 +1,18 @@
+[Unit]
+Description=Neon read-only dashboard generation
+After=neon-controller.service
+
+[Service]
+Type=oneshot
+User=neon-control
+Group=neon-control
+UMask=0027
+WorkingDirectory=/opt/neon/runner
+Environment=HOME=/var/lib/neon/control
+ExecStart=/opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js trace site --config /etc/neon/config.json --out /var/lib/neon/dashboard
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+# The state is opened read-only; SQLite still needs the WAL index next to it.
+ReadWritePaths=/var/lib/neon/dashboard /var/lib/neon/control
