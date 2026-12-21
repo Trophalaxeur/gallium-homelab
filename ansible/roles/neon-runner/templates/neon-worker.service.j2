@@ -17,9 +17,10 @@ Environment=XDG_RUNTIME_DIR=/run/user/{{ uid }}
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ uid }}/bus
 ExecStart=/opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js worker --config /etc/neon/worker.json
 Delegate=yes
-# No PrivateTmp: rootless Podman keeps one pause process per user, created in the
-# mount namespace of the first podman call. Started from here with a private /tmp,
-# it would keep a deleted /tmp after a service restart, and every later container
-# network (slirp4netns, pasta) fails under AppArmor ("deleted entry").
-ProtectSystem=strict
-ReadWritePaths=/var/lib/neon/worker /var/lib/neon/codex /var/lib/neon/claude /run/user/{{ uid }}
+# No mount sandboxing (PrivateTmp, ProtectSystem, ProtectHome): rootless Podman
+# keeps one pause process per user, created in the mount namespace of the first
+# podman call, and every later container and conmon of neon-worker runs in it.
+# Started from here, it would keep this unit's view: a private /tmp deleted on
+# restart breaks container networking (AppArmor "deleted entry"), a read-only /tmp
+# breaks conmon's console socket. Isolation comes from the dedicated user, rootless
+# Podman and the containers.
