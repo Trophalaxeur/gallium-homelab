@@ -18,6 +18,8 @@ WorkingDirectory=/opt/neon/runner
 Environment=HOME=/var/lib/neon/control
 ExecStart=/usr/bin/flock --nonblock --no-fork /var/lib/neon/control/controller.lock /opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js control --config /etc/neon/config.json
 Restart=on-failure
+# Restarts do not count as failures: OnFailure= alerts once, when they are exhausted.
+RestartMode=direct
 RestartSec=10s
 NoNewPrivileges=yes
 PrivateTmp=yes
