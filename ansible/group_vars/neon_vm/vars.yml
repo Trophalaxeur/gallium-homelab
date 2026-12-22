@@ -5,19 +5,19 @@ neon_runner_mode: hybrid
 neon_runner_start: true
 # Writes go to the simulated GitHub only in sim and hybrid.
 neon_runner_publish: true
-# M2: lot preparation on a fresh simulated repository seeded with Shelf (contract v2).
-# The M0b/M1 repository (/var/lib/neon/sim, project 4242) stays as evidence.
-neon_runner_sim_path: /var/lib/neon/sim-shelf
+# M3: lot execution on a fresh simulated repository; the Shelf seed now has real checks and tests.
+# The earlier ones (/var/lib/neon/sim, project 4242; /var/lib/neon/sim-shelf, project 4243) stay as evidence.
+neon_runner_sim_path: /var/lib/neon/sim-shelf-m3
 neon_runner_sim_seed: shelf
-neon_runner_project_id: 4243
+neon_runner_project_id: 4244
+neon_runner_write_paths: [src/, test/, docs/]
 neon_runner_issue_numbers: []
+# Open these five issues first: later numbers go to stories and pull requests.
 neon_runner_steering_issues:
   - { number: 1, lot: lot-pilote }
-  - { number: 2, lot: lot-overbuilt }
-  - { number: 3, lot: lot-hybrid }
-  - { number: 4, lot: lot-hybrid-fix }
-  # 5 to 10 are the stories of the first two lots.
-  - { number: 11, lot: lot-hybrid-plan }
-  - { number: 12, lot: lot-hybrid-first }
+  - { number: 2, lot: lot-red }
+  - { number: 3, lot: lot-hybrid-fix }
+  - { number: 4, lot: lot-hybrid }
+  - { number: 5, lot: lot-hybrid-next }
 # neon-agents commit the runner and the worker image are built from.
-neon_runner_commit: "5586574841accc8011d4d379218ca7a5b04aa262"
+neon_runner_commit: "5fac7b9d38ec10e709cdfb7354323cb186395866"

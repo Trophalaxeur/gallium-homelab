@@ -37,6 +37,9 @@ neon_runner_base_ref: main
 # /neon start there prepares a lot); a project needs at least one of them.
 neon_runner_issue_numbers: [1, 2, 3, 4, 5]
 neon_runner_steering_issues: []
+# Operator bound on what a story may write, intersected with the repository contract.
+# An entry ending with / covers a directory, any other entry one file.
+neon_runner_write_paths: [docs/]
 # Numeric GitHub user IDs allowed to command Neon (17 = the scenarios' maintainer).
 neon_runner_actor_ids: [17]
 

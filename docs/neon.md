@@ -95,7 +95,7 @@ simulated GitHub as the maintainer (numeric ID 17 in `neon_runner_actor_ids`):
 ```bash
 neon_sim() {
   sudo -u neon-control env HOME=/var/lib/neon/control \
-    /opt/neon/node-v24.24.0/bin/node /opt/neon/runner/dist/src/cli.js sim "$@" --dir /var/lib/neon/sim-shelf
+    /opt/neon/node-v24.24.0/bin/node /opt/neon/runner/dist/src/cli.js sim "$@" --dir /var/lib/neon/sim-shelf-m3
 }
 neon_sim issue --title "Add reading statistics" --body "Count the books read per year, as docs/spec.md describes."
 neon_sim comment --issue 1 --author 17 --body "/neon start"
@@ -109,10 +109,15 @@ The simulated repository lives in `neon_runner_sim_path`, created once from the 
 
 On a steering issue (`neon_runner_steering_issues`, `[{number, lot}]`), `/neon start` prepares a lot: triage, planner,
 plan gates, proportionality when needed, then the story issues labelled `neon:proposed` and a preview comment; the run
-waits for approval (`waiting_approval`). In `sim`, a `neon-sim:` line selects the scripted behaviour
-(`runner/src/sim/script.ts`): `question | red | outside | blocked | assume | leak` on a POC issue;
-`question | fix | story | backlog | flood | bad-ref | cycle | overbuilt | planner-blocked` on a steering issue.
-`neon_sim merge --pr <n>` merges a PR as the maintainer.
+waits for approval (`waiting_approval`). `/neon execute <lot>@v<N>` then runs its stories one after the other, within
+`neon_runner_write_paths`: one pull request each into `neon/integration`, merged by you for the first three
+(calibration), then by Neon. The other commands (`answer`, `resume`, `calibration`) are in `runner/README.md` of
+neon-agents. Issues and pull requests share one numbering: open every steering issue before the first command.
+
+In `sim`, a `neon-sim:` line selects the scripted behaviour (`runner/src/sim/script.ts`):
+`question | red | outside | blocked | assume | leak` on a POC issue;
+`question | fix | story | backlog | flood | bad-ref | cycle | overbuilt | planner-blocked` on a steering issue, and
+`neon-sim: us2 <directive>` there for the dev role of one story. `neon_sim merge --pr <n>` merges a PR as the maintainer.
 
 ## Provider sessions (hybrid and live)
 
@@ -153,7 +158,7 @@ Then check `worker_podman info` (rootless, cgroup v2) and `sudo -u neon-worker t
 
 ## Journal, alerts and dashboard
 
-The controller journals every transition in its SQLite state (schema 3, migrated in place from 1 or 2 when it starts).
+The controller journals every transition in its SQLite state (schema 4, migrated in place from an older one when it starts).
 Operator commands run as `neon-control` and read `/etc/neon/config.json`:
 
 ```bash
