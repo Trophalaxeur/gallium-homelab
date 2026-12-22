@@ -302,6 +302,8 @@
         - neon-failure@.service
         - neon-dashboard.service
         - neon-dashboard.timer
+        - neon-backup.service
+        - neon-backup.timer
       notify: Restart Neon services
 
     - name: Disable and stop runner units in order
@@ -312,6 +314,7 @@
         daemon_reload: true
       loop:
         - {unit: neon-dashboard.timer, enabled: false}
+        - {unit: neon-backup.timer, enabled: false}
         - {unit: neon-controller.service, enabled: false}
         - {unit: neon-worker.socket, enabled: false}
         - {unit: neon-worker.service}
@@ -327,6 +330,7 @@
         - neon-worker.socket
         - neon-controller.service
         - neon-dashboard.timer
+        - neon-backup.timer
       when: neon_runner_start | bool
 
 # The packages and users it needs exist only after a real run.

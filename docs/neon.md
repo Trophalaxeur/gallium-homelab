@@ -193,12 +193,40 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
 
 ## Live mode (real recette repository)
 
-Install a private GitHub App on the recette repository only (Metadata read; Issues, Pull requests and Contents write;
-webhook off). Put its PEM in the apps vault as `vault_neon_github_app_pem` and set, in
-`ansible/group_vars/neon_vm/vars.yml`: `neon_runner_mode: live`, `neon_runner_app_id`, `neon_runner_installation_id`,
-the repository owner, name and numeric ID, `neon_runner_policy_sha` (approved commit holding `.neon/config.json`), the
-allowlisted issues and actor IDs. Start with `neon_runner_publish: false`, then enable publication once a healthy cycle
-is in the journal.
+1. **GitHub App** (Settings → Developer settings → GitHub Apps → New): any free name, any homepage URL, webhook **off**
+   (Neon polls, the VM is not exposed), installable on this account only. Repository permissions: Contents, Issues and
+   Pull requests read and write, Metadata read; everything else stays at no access. Without the Workflows permission,
+   GitHub itself refuses a push that touches `.github/workflows/`.
+2. Install it on the recette repository **only**. The App ID is on the App page; the installation ID ends the URL of the
+   installation (`/installations/<id>`).
+3. Generate a private key and store the PEM in the apps vault as a block scalar, `vault_neon_github_app_pem: |`, then
+   delete the downloaded file. A lost key is replaced by a new one from the App page.
+4. In `ansible/group_vars/neon_vm/vars.yml`:
+
+| Variable | Value |
+|---|---|
+| `neon_runner_mode` | `live` |
+| `neon_runner_publish` | `false` first (reads only), `true` once healthy cycles are in the journal |
+| `neon_runner_app_id`, `neon_runner_installation_id` | the two numbers above |
+| `neon_runner_project_owner`, `_name`, `_id` | the repository; `gh api repos/<owner>/<name> --jq .id` gives the ID |
+| `neon_runner_policy_sha` | approved commit that holds `.neon/config.json`; a new contract needs a new SHA here |
+| `neon_runner_actor_ids` | numeric GitHub user IDs allowed to command Neon (`gh api user --jq .id`) |
+| `neon_runner_steering_issues` | issues that steer a lot, `[{number, lot}]`; Neon ignores commands anywhere else |
+
+## Backup and restore
+
+`neon-backup.timer` copies the state every hour to `/var/lib/neon/control/backups` (one checked file each, 48 kept); a
+failure alerts like any other unit. The daily PBS backup of the VM holds these copies too. To go back to one:
+
+```bash
+sudo systemctl stop neon-controller.service
+sudo -u neon-control sh -c 'cd /var/lib/neon/control && mkdir replaced && mv state.sqlite* replaced/ && cp -p backups/state-<date>.sqlite3 state.sqlite'
+sudo systemctl start neon-controller.service
+```
+
+GitHub is then ahead of the state. Neon finds its issues, comments and pull requests again by their markers, adopts the
+stories already merged and repeats nothing. If it stops on a pull request it does not know, merge or close it, then reply
+`/neon resume`. Remove `replaced/` once the next story went through.
 
 ## Upgrade and rollback
 
