@@ -1,23 +1,22 @@
 ---
 # Runner settings for the neon VM (roles/neon-runner/defaults/main.yml lists them all).
-# Simulated GitHub until the real recette repository (M4); hybrid = real Codex sessions.
-neon_runner_mode: hybrid
+# M4: the real recette repository Trophalaxeur/neon-test-apps, through the GitHub App neon-trophalaxeur.
+neon_runner_mode: live
 neon_runner_start: true
-# Writes go to the simulated GitHub only in sim and hybrid.
-neon_runner_publish: true
-# M3: lot execution on a fresh simulated repository; the Shelf seed now has real checks and tests.
-# The earlier ones (/var/lib/neon/sim, project 4242; /var/lib/neon/sim-shelf, project 4243) stay as evidence.
-neon_runner_sim_path: /var/lib/neon/sim-shelf-m3
-neon_runner_sim_seed: shelf
-neon_runner_project_id: 4244
+# false = Neon only reads GitHub. Set to true once healthy cycles are in the journal.
+neon_runner_publish: false
+neon_runner_app_id: 6351169
+neon_runner_installation_id: 196254203
+neon_runner_project_owner: Trophalaxeur
+neon_runner_project_name: neon-test-apps
+neon_runner_project_id: 1507614237
+# Seed commit of the repository: it holds the approved .neon/config.json.
+neon_runner_policy_sha: "2b6f0f05e17e4f9591a7725f9abe38e5cd808246"
+# Trophalaxeur
+neon_runner_actor_ids: [6755684]
 neon_runner_write_paths: [src/, test/, docs/]
 neon_runner_issue_numbers: []
-# Open these five issues first: later numbers go to stories and pull requests.
 neon_runner_steering_issues:
   - { number: 1, lot: lot-pilote }
-  - { number: 2, lot: lot-red }
-  - { number: 3, lot: lot-hybrid-fix }
-  - { number: 4, lot: lot-hybrid }
-  - { number: 5, lot: lot-hybrid-next }
 # neon-agents commit the runner and the worker image are built from.
-neon_runner_commit: "0d07d46c5c3ef2ce759b46df8248e7c230f1b88e"
+neon_runner_commit: "af39b1523d8d4eddc88c043f6d83d2ae8a9358d1"
