@@ -2,7 +2,7 @@
   'appId': neon_runner_app_id | int,
   'installationId': neon_runner_installation_id | int,
   'privateKeyPath': '/etc/neon/app.pem'
-} if neon_runner_mode == 'live' else {'simPath': '/var/lib/neon/sim'} %}
+} if neon_runner_mode == 'live' else {'simPath': neon_runner_sim_path} %}
 {% set alerts = {'mail': {'from': neon_runner_mail_from, 'to': neon_admin_email}} %}
 {% if vault_kuma_push_neon is defined %}
 {%   set alerts = alerts | combine({'kumaPushUrl': uptime_kuma_push_base ~ '/' ~ vault_kuma_push_neon}) %}
@@ -22,6 +22,7 @@
     'baseRef': neon_runner_base_ref,
     'policySha': neon_runner_effective_policy_sha,
     'issueNumbers': neon_runner_issue_numbers,
+    'steeringIssues': neon_runner_steering_issues,
     'actorIds': neon_runner_actor_ids,
     'publish': neon_runner_publish | bool
   }],

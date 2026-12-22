@@ -23,7 +23,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
 ProtectSystem=strict
-ReadWritePaths=/var/lib/neon/control /var/lib/neon/spool -/var/lib/neon/sim
+ReadWritePaths=/var/lib/neon/control /var/lib/neon/spool -{{ neon_runner_sim_path }}
 
 [Install]
 WantedBy=multi-user.target

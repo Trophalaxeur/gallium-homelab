@@ -22,7 +22,7 @@ Runner modes (`neon_runner_mode`):
 
 | Mode | GitHub | Agent | Credentials on the VM |
 |---|---|---|---|
-| `sim` | simulated, in `/var/lib/neon/sim` | scripted (image target `scripted`) | none |
+| `sim` | simulated, in `neon_runner_sim_path` | scripted (image target `scripted`) | none |
 | `hybrid` | simulated | real Codex / Claude sessions (target `worker`) | provider sessions |
 | `live` | GitHub App on the real recette repository | real | provider sessions, App key |
 
@@ -95,16 +95,24 @@ simulated GitHub as the maintainer (numeric ID 17 in `neon_runner_actor_ids`):
 ```bash
 neon_sim() {
   sudo -u neon-control env HOME=/var/lib/neon/control \
-    /opt/neon/node-v24.24.0/bin/node /opt/neon/runner/dist/src/cli.js sim "$@" --dir /var/lib/neon/sim
+    /opt/neon/node-v24.24.0/bin/node /opt/neon/runner/dist/src/cli.js sim "$@" --dir /var/lib/neon/sim-shelf
 }
-neon_sim issue --title "Document the fictional account status" --body "neon-sim: question"
+neon_sim issue --title "Add reading statistics" --body "Count the books read per year, as docs/spec.md describes."
 neon_sim comment --issue 1 --author 17 --body "/neon start"
 neon_sim show
 journalctl -u neon-controller.service -u neon-worker.service -f
 ```
 
-The `neon-sim: question | red | outside | blocked | assume | leak` line of an issue body selects the scripted agent's behaviour
-(`runner/src/sim/script.ts`). Issues 1 to 10 are allowlisted on the VM. `neon_sim merge --pr <n>` merges a PR as the maintainer.
+The simulated repository lives in `neon_runner_sim_path`, created once from the runner seed `neon_runner_sim_seed`:
+`recette` (POC contract v1, issues in `neon_runner_issue_numbers` give one documentation PR each) or `shelf` /
+`pantry` (contract v2, for lot preparation). A new seed needs a new path; the old repository stays as it was.
+
+On a steering issue (`neon_runner_steering_issues`, `[{number, lot}]`), `/neon start` prepares a lot: triage, planner,
+plan gates, proportionality when needed, then the story issues labelled `neon:proposed` and a preview comment; the run
+waits for approval (`waiting_approval`). In `sim`, a `neon-sim:` line selects the scripted behaviour
+(`runner/src/sim/script.ts`): `question | red | outside | blocked | assume | leak` on a POC issue;
+`question | fix | story | backlog | flood | bad-ref | cycle | overbuilt | planner-blocked` on a steering issue.
+`neon_sim merge --pr <n>` merges a PR as the maintainer.
 
 ## Provider sessions (hybrid and live)
 
@@ -145,7 +153,7 @@ Then check `worker_podman info` (rootless, cgroup v2) and `sudo -u neon-worker t
 
 ## Journal, alerts and dashboard
 
-The controller journals every transition in its SQLite state (schema 2, migrated in place from 1 when it starts).
+The controller journals every transition in its SQLite state (schema 3, migrated in place from 1 or 2 when it starts).
 Operator commands run as `neon-control` and read `/etc/neon/config.json`:
 
 ```bash
@@ -194,4 +202,10 @@ image tagged with the commit, then switches `/opt/neon/runner` and `worker.json`
 upgrade, wait until no worker container runs (`worker_podman ps`). Older releases stay on disk: a rollback is the
 previous commit in the vars file. SQLite state, the simulated GitHub and the provider sessions are kept across both.
 State migrations are one-way: once a release has moved the state to a newer schema (`PRAGMA user_version`), the
-releases before it cannot run on it, so their worker images may be pruned (the role rebuilds a missing image).
+releases before it cannot run on it, so their worker images may be pruned (the role rebuilds a missing image). Before
+an upgrade that changes the schema, stop the controller and copy the state aside:
+
+```bash
+sudo systemctl stop neon-controller.service
+sudo -u neon-control sh -c 'mkdir /var/lib/neon/control/before-schema-<n> && cp -a /var/lib/neon/control/state.sqlite* /var/lib/neon/control/before-schema-<n>/'
+```

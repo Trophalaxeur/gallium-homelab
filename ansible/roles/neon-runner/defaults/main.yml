@@ -23,13 +23,20 @@ neon_runner_node_sha256: "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66
 neon_runner_repo: "https://github.com/Trophalaxeur/neon-agents.git"
 neon_runner_commit: ""
 
-# In sim and hybrid, the role creates the simulated repository from the runner's
-# synthetic seed (runner/fixtures/recette) and pins policySha to its seed commit.
+# In sim and hybrid, the role creates the simulated repository at neon_runner_sim_path
+# from a runner seed (runner/fixtures/<seed>: recette = POC contract v1, shelf and
+# pantry = contract v2) and pins policySha to its seed commit. A new seed needs a new
+# path: an existing simulated repository is never recreated.
+neon_runner_sim_path: /var/lib/neon/sim
+neon_runner_sim_seed: recette
 neon_runner_project_owner: neon-sim
 neon_runner_project_name: shelf
 neon_runner_project_id: 4242
 neon_runner_base_ref: main
+# POC issues (one issue, one documentation PR) and steering issues ([{number, lot}]:
+# /neon start there prepares a lot); a project needs at least one of them.
 neon_runner_issue_numbers: [1, 2, 3, 4, 5]
+neon_runner_steering_issues: []
 # Numeric GitHub user IDs allowed to command Neon (17 = the scenarios' maintainer).
 neon_runner_actor_ids: [17]
 

@@ -157,7 +157,7 @@
 
 - name: Create the simulated GitHub directory
   ansible.builtin.file:
-    path: /var/lib/neon/sim
+    path: "{{ neon_runner_sim_path }}"
     state: directory
     owner: neon-control
     group: neon-control
@@ -225,14 +225,16 @@
           - sim
           - init
           - --dir
-          - /var/lib/neon/sim
+          - "{{ neon_runner_sim_path }}"
+          - --seed
+          - "/opt/neon/runner/fixtures/{{ neon_runner_sim_seed }}"
           - --owner
           - "{{ neon_runner_project_owner }}"
           - --name
           - "{{ neon_runner_project_name }}"
           - --id
           - "{{ neon_runner_project_id }}"
-        creates: /var/lib/neon/sim/github.db
+        creates: "{{ neon_runner_sim_path }}/github.db"
 
     # The seed commit is the root of main: merges in the simulation never move it.
     - name: Read the seed commit of the simulated repository
@@ -244,7 +246,7 @@
           - --
           - /usr/bin/git
           - --git-dir
-          - /var/lib/neon/sim/remote.git
+          - "{{ neon_runner_sim_path }}/remote.git"
           - rev-list
           - --max-parents=0
           - main

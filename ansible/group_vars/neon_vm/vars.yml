@@ -1,11 +1,16 @@
 ---
 # Runner settings for the neon VM (roles/neon-runner/defaults/main.yml lists them all).
 # Simulated GitHub until the real recette repository (M4); hybrid = real Codex sessions.
-neon_runner_mode: hybrid
+neon_runner_mode: sim
 neon_runner_start: true
 # Writes go to the simulated GitHub only in sim and hybrid.
 neon_runner_publish: true
-# Simulated issues the POC controller may act on (schema maximum: 10).
-neon_runner_issue_numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+# M2: lot preparation on a fresh simulated repository seeded with Shelf (contract v2).
+# The M0b/M1 repository (/var/lib/neon/sim, project 4242) stays as evidence.
+neon_runner_sim_path: /var/lib/neon/sim-shelf
+neon_runner_sim_seed: shelf
+neon_runner_project_id: 4243
+neon_runner_issue_numbers: []
+neon_runner_steering_issues: [{number: 1, lot: lot-pilote}]
 # neon-agents commit the runner and the worker image are built from.
-neon_runner_commit: "9171f135f43c23865a04b2c210f13ce7cac7a7bd"
+neon_runner_commit: "edbc52230b919ec94f3bb9d15a0c63d435d8925a"
