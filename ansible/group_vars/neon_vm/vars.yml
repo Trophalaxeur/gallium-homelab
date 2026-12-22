@@ -18,5 +18,6 @@ neon_runner_steering_issues:
   - { number: 4, lot: lot-hybrid-fix }
   # 5 to 10 are the stories of the first two lots.
   - { number: 11, lot: lot-hybrid-plan }
+  - { number: 12, lot: lot-hybrid-first }
 # neon-agents commit the runner and the worker image are built from.
-neon_runner_commit: "e3384268625a6dad8dc8de643e049b0cda231245"
+neon_runner_commit: "5586574841accc8011d4d379218ca7a5b04aa262"
