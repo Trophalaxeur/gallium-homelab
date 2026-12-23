@@ -111,7 +111,8 @@ On any open issue, `/neon start` prepares a lot (`lot-<issue>`, or its name in `
 plan gates, proportionality when needed, then the story issues labelled `neon:proposed` and a preview comment; the run
 waits for approval (`waiting_approval`). `/neon execute <lot>@v<N>` then runs its stories one after the other, within
 `neon_runner_write_paths`: one pull request each into `neon/integration`, merged by you for the first three
-(calibration), then by Neon. The other commands (`answer`, `resume`, `calibration`) are in `runner/README.md` of
+(calibration), then by Neon. `/neon change <text>` on a pull request sends the story back with your request. The other
+commands (`answer`, `resume`, `calibration`, `promote`) are in `runner/README.md` of
 neon-agents.
 
 In `sim`, a `neon-sim:` line selects the scripted behaviour (`runner/src/sim/script.ts`):
