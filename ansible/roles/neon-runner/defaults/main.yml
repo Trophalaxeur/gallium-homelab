@@ -33,8 +33,8 @@ neon_runner_project_owner: neon-sim
 neon_runner_project_name: shelf
 neon_runner_project_id: 4242
 neon_runner_base_ref: main
-# POC issues (one issue, one documentation PR) and steering issues ([{number, lot}]:
-# /neon start there prepares a lot); a project needs at least one of them.
+# POC issues (one issue, one documentation PR). Without any, /neon start on any issue prepares
+# a lot, lot-<issue> unless neon_runner_steering_issues ([{number, lot}]) names it.
 neon_runner_issue_numbers: [1, 2, 3, 4, 5]
 neon_runner_steering_issues: []
 # Operator bound on what a story may write, intersected with the repository contract.

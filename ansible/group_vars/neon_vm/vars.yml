@@ -16,7 +16,8 @@ neon_runner_policy_sha: "2b6f0f05e17e4f9591a7725f9abe38e5cd808246"
 neon_runner_actor_ids: [6755684]
 neon_runner_write_paths: [src/, test/, docs/]
 neon_runner_issue_numbers: []
+# Any issue can steer a lot; this only names the first one, started before that.
 neon_runner_steering_issues:
   - { number: 1, lot: lot-pilote }
 # neon-agents commit the runner and the worker image are built from.
-neon_runner_commit: "a01260569c20041ead843cfe70cea65537576142"
+neon_runner_commit: "5a5b49e7d1e6488737dc48b68633726facf020bc"

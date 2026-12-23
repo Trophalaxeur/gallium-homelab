@@ -107,12 +107,12 @@ The simulated repository lives in `neon_runner_sim_path`, created once from the 
 `recette` (POC contract v1, issues in `neon_runner_issue_numbers` give one documentation PR each) or `shelf` /
 `pantry` (contract v2, for lot preparation). A new seed needs a new path; the old repository stays as it was.
 
-On a steering issue (`neon_runner_steering_issues`, `[{number, lot}]`), `/neon start` prepares a lot: triage, planner,
+On any open issue, `/neon start` prepares a lot (`lot-<issue>`, or its name in `neon_runner_steering_issues`): triage, planner,
 plan gates, proportionality when needed, then the story issues labelled `neon:proposed` and a preview comment; the run
 waits for approval (`waiting_approval`). `/neon execute <lot>@v<N>` then runs its stories one after the other, within
 `neon_runner_write_paths`: one pull request each into `neon/integration`, merged by you for the first three
 (calibration), then by Neon. The other commands (`answer`, `resume`, `calibration`) are in `runner/README.md` of
-neon-agents. Issues and pull requests share one numbering: open every steering issue before the first command.
+neon-agents.
 
 In `sim`, a `neon-sim:` line selects the scripted behaviour (`runner/src/sim/script.ts`):
 `question | red | outside | blocked | assume | leak` on a POC issue;
@@ -211,7 +211,8 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
 | `neon_runner_project_owner`, `_name`, `_id` | the repository; `gh api repos/<owner>/<name> --jq .id` gives the ID |
 | `neon_runner_policy_sha` | approved commit that holds `.neon/config.json`; a new contract needs a new SHA here |
 | `neon_runner_actor_ids` | numeric GitHub user IDs allowed to command Neon (`gh api user --jq .id`) |
-| `neon_runner_steering_issues` | issues that steer a lot, `[{number, lot}]`; Neon ignores commands anywhere else |
+| `neon_runner_issue_numbers` | `[]`: any issue of the repository can then steer a lot |
+| `neon_runner_steering_issues` | optional lot names, `[{number, lot}]`; issue 12 steers `lot-12` without one |
 
 ## Backup and restore
 

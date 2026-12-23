@@ -13,7 +13,6 @@
       - neon_runner_project_owner is match('^[A-Za-z0-9-]+$')
       - neon_runner_project_name is match('^[A-Za-z0-9_.-]+$')
       - neon_runner_project_id | int > 0
-      - (neon_runner_issue_numbers + neon_runner_steering_issues) | length > 0
       - neon_runner_sim_seed in ['recette', 'shelf', 'pantry']
       - neon_runner_actor_ids | length > 0
     fail_msg: Supply the runner settings described in docs/neon.md.
