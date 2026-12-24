@@ -233,10 +233,10 @@ the request says why.
 
 Podman applies the limits of a container only when the service leaves the top of its cgroup free
 (`DelegateSubgroup=main` in `neon-worker.service` and `neon-apps.service`). Without it, it runs the container unlimited
-and says nothing. To check, for a running container:
+and says nothing. To check, while a container runs (`podman exec` is refused outside the service):
 
 ```bash
-apps_podman exec neon-app-<name> cat /sys/fs/cgroup/memory.max   # 536870912, not "max"
+sudo sh -c 'cat /sys/fs/cgroup/system.slice/neon-apps.service/*/memory.max'   # "max" for main, 536870912 for each other
 ```
 
 ## Live mode (real recette repository)
