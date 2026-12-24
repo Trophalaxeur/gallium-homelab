@@ -21,6 +21,7 @@
     daemon_reload: true
   loop:
     - neon-worker.service
+    - neon-apps.service
     - neon-controller.service
   when: neon_runner_start | bool
 

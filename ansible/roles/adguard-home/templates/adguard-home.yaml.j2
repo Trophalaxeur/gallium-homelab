@@ -103,6 +103,10 @@ filtering:
     - domain: neon-vm.flefevre.fr
       answer: "{{ neon_vm_ip }}"
       enabled: true
+    # Applications of Neon's test environment, one name each.
+    - domain: "*.neon-vm.flefevre.fr"
+      answer: "{{ neon_vm_ip }}"
+      enabled: true
     - domain: pbs.lan
       answer: "{{ pbs_ip }}"
       enabled: true

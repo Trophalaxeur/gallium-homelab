@@ -5,7 +5,8 @@ description: "Provision the neon VM, its network zone and the Neon runner, in si
 
 # Neon runner VM
 
-VM 109 `neon` (192.168.1.69, 2 vCPU, 4 GiB RAM, 30 GiB disk) runs the Neon controller and its rootless Podman worker.
+VM 109 `neon` (192.168.1.69, 2 vCPU, 4 GiB RAM, 30 GiB disk) runs the Neon controller, its rootless Podman worker and
+the test environment where the applications of the projects are put online.
 It replaces the `neon` LXC (101, Multica), which stays untouched until the VM takes over the `neon.*` names. Until
 then the VM answers to `neon-vm.lan` and `neon-vm.flefevre.fr`.
 The design lives in [neon-agents](https://github.com/Trophalaxeur/neon-agents) (`docs/neon/`, `runner/README.md`).
@@ -15,7 +16,7 @@ The design lives in [neon-agents](https://github.com/Trophalaxeur/neon-agents) (
 | Cluster firewall, Debian cloud image | `terraform/platform/`, platform token, `scripts/tf-platform.sh` |
 | VM, VM firewall (network zone) | `terraform/neon-vm.tf`, routine token, `scripts/tf.sh` |
 | DNS rewrites, PBS job (VMID 109), unattended upgrades | `ansible/playbook.yml` |
-| Runner, worker image, msmtp, nftables | `ansible/neon-runner.yml`, role `neon-runner`, settings in `ansible/group_vars/neon_vm/vars.yml` |
+| Runner, worker and browser images, test environment, msmtp, nftables | `ansible/neon-runner.yml`, role `neon-runner`, settings in `ansible/group_vars/neon_vm/vars.yml` |
 | Dashboard over HTTPS: Caddy, mTLS, certificate | `ansible/neon-runner.yml`, role `neon-runner` (`tasks/dashboard.yml`) on the VM, role `neon-cert` on adguard |
 
 Runner modes (`neon_runner_mode`):
@@ -60,9 +61,11 @@ Each apply follows a reviewed plan.
    `ansible-playbook playbook.yml --limit proxmox` (PBS job with 109),
    `ansible-playbook playbook.yml --limit neon_vm` (unattended upgrades).
 4. Runner, from `ansible/`: `ansible-playbook neon-runner.yml --check`, then without `--check`. The first run installs
-   the packages, builds the runner and the worker image on the VM from `neon_runner_commit`, and leaves the services
-   stopped (`neon_runner_start: false`). In `sim` and `hybrid`, it also creates the simulated repository from the
-   runner's synthetic seed and pins `policySha` to its seed commit.
+   the packages, builds the runner, the worker image and the browser image on the VM from `neon_runner_commit`, and
+   leaves the services stopped (`neon_runner_start: false`). In `sim` and `hybrid`, it also creates the simulated
+   repository from the runner's synthetic seed and pins `policySha` to its seed commit. The browser image (Chromium,
+   about 860 MB in each of two stores) is rebuilt only when `Containerfile.browser` changes; the former one is then to
+   remove by hand.
 5. Guest agent: the role installed `qemu-guest-agent`. Set `agent.enabled = true` in `terraform/neon-vm.tf`, plan and
    apply (the VM reboots).
 
@@ -197,6 +200,45 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
   VM's `certdeploy` user, which may only restart Caddy; that is why `neon-runner.yml` also runs on adguard
   (`--limit neon_vm` skips it). Caddy reads the files through the `neon-dashboard` group, not `neon-control`.
 
+## Test environment
+
+A project whose `.neon/config.json` has an `app` block (`start`, `port`, and `data` if it stores anything) gets its application
+online at `https://<repository name>.neon-vm.flefevre.fr` each time a request is done. LAN only, same client
+certificates as the dashboard. A new project needs no change here: one wildcard name in AdGuard, one wildcard
+certificate, one Caddy site.
+
+- **Who runs it.** `neon-apps.service`, under its own user `neon-apps`: the applications stay away from the provider
+  sessions, which `neon-worker` holds. The controller hands it an archive of the exact commit through
+  `/var/lib/neon/apps-spool` and a private socket, `/run/neon/apps.sock`.
+- **What an application gets.** One container `neon-app-<name>`: its code read-only, no network, no secret, 512 MB of
+  memory, one CPU, 128 processes, and `data` to write in (1 GB). It answers on `/run/neon-apps/<name>/app.sock`, which
+  Caddy reads through the `neon-dashboard` group.
+- **A new version** is first started on empty data and visited like a person would. It replaces the version online only
+  when these visits pass, and a version that does not start on the real data gives way to the former one, with the data
+  as they were.
+- **Data** lives in `/var/lib/neon/apps/online/<name>/data`. Nothing removes it: to take an application down for good,
+  do it by hand, after a look at what it holds. The PBS backup of the VM covers it.
+
+```bash
+cd /
+apps_uid=$(id -u neon-apps)
+apps_podman() { sudo -u neon-apps env HOME=/var/lib/neon/apps XDG_RUNTIME_DIR="/run/user/$apps_uid" podman "$@"; }
+apps_podman ps                          # one neon-app-<name> per application online
+apps_podman logs neon-app-<name>
+sudo systemctl restart neon-apps.service   # starts every application again
+```
+
+"No application answers here." in the browser means that nothing is online under that name; the comment Neon left on
+the request says why.
+
+Podman applies the limits of a container only when the service leaves the top of its cgroup free
+(`DelegateSubgroup=main` in `neon-worker.service` and `neon-apps.service`). Without it, it runs the container unlimited
+and says nothing. To check, for a running container:
+
+```bash
+apps_podman exec neon-app-<name> cat /sys/fs/cgroup/memory.max   # 536870912, not "max"
+```
+
 ## Live mode (real recette repository)
 
 1. **GitHub App** (Settings → Developer settings → GitHub Apps → New): any free name, any homepage URL, webhook **off**
@@ -240,11 +282,11 @@ stories already merged and repeats nothing. If it stops on a pull request it doe
 
 Bump `neon_runner_commit` and rerun `neon-runner.yml`: the role builds `/opt/neon/releases/<commit>` and a worker
 image tagged with the commit, then switches `/opt/neon/runner` and `worker.json` and restarts the services. Before an
-upgrade, wait until no worker container runs (`worker_podman ps`). Older releases stay on disk: a rollback is the
-previous commit in the vars file. SQLite state, the simulated GitHub and the provider sessions are kept across both.
+upgrade, wait until no worker container runs (`worker_podman ps`). Applications online are back within seconds of the
+restart. The role keeps the release it replaces, with its image, and removes the older ones: a rollback is the previous
+commit in the vars file. SQLite state, the simulated GitHub and the provider sessions are kept across both.
 State migrations are one-way: once a release has moved the state to a newer schema (`PRAGMA user_version`), the
-releases before it cannot run on it, so their worker images may be pruned (the role rebuilds a missing image). Before
-an upgrade that changes the schema, stop the controller and copy the state aside:
+releases before it cannot run on it. Before an upgrade that changes the schema, stop the controller and copy the state aside:
 
 ```bash
 sudo systemctl stop neon-controller.service

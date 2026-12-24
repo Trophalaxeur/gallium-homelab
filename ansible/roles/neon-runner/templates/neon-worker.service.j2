@@ -18,6 +18,9 @@ Environment=XDG_RUNTIME_DIR=/run/user/{{ uid }}
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ uid }}/bus
 ExecStart=/opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js worker --config /etc/neon/worker.json
 Delegate=yes
+# The worker leaves the top of its cgroup to the containers: with a process in it, Podman cannot give them their own,
+# and runs them without their memory, CPU and process limits, and without a word.
+DelegateSubgroup=main
 # No mount sandboxing (PrivateTmp, ProtectSystem, ProtectHome): rootless Podman
 # keeps one pause process per user, created in the mount namespace of the first
 # podman call, and every later container and conmon of neon-worker runs in it.

@@ -88,7 +88,9 @@
     - neon-control
     - neon-worker
     - neon-spool
-    # Readers of the dashboard: Caddy (tasks/dashboard.yml).
+    # Test environment: the applications Neon puts online.
+    - neon-apps
+    # What Caddy may read (tasks/dashboard.yml): the dashboard, and the sockets of the applications.
     - neon-dashboard
 
 - name: Create controller identity
@@ -114,6 +116,18 @@
     groups: neon-spool
     state: present
 
+# Apart from the worker, whose store holds the provider sessions: these applications run for as long as they are
+# online, and people reach them.
+- name: Create the test environment identity with subordinate UID allocation
+  ansible.builtin.user:
+    name: neon-apps
+    group: neon-apps
+    shell: /usr/sbin/nologin
+    home: /var/lib/neon/apps
+    create_home: false
+    password_lock: true
+    state: present
+
 - name: Create runner paths
   ansible.builtin.file:
     path: "{{ item.path }}"
@@ -132,6 +146,11 @@
     - {path: /var/lib/neon/control, owner: neon-control, group: neon-control, mode: "0700"}
     - {path: /var/lib/neon/control/git, owner: neon-control, group: neon-control, mode: "0700"}
     - {path: /var/lib/neon/spool, owner: neon-control, group: neon-spool, mode: "2750"}
+    # Archives of what goes online, from the controller to the test environment.
+    - {path: /var/lib/neon/apps-spool, owner: neon-control, group: neon-apps, mode: "2750"}
+    # Rootless store of the test environment; releases and data of the applications.
+    - {path: /var/lib/neon/apps, owner: neon-apps, group: neon-apps, mode: "0700"}
+    - {path: /var/lib/neon/apps/online, owner: neon-apps, group: neon-apps, mode: "0700"}
     - {path: /var/lib/neon/worker, owner: neon-worker, group: neon-worker, mode: "0700"}
     - {path: /var/lib/neon/codex, owner: neon-worker, group: neon-worker, mode: "0700"}
     - {path: /var/lib/neon/claude, owner: neon-worker, group: neon-worker, mode: "0700"}
@@ -285,9 +304,25 @@
       loop:
         - {src: config.json.j2, dest: config.json, group: neon-control}
         - {src: worker.json.j2, dest: worker.json, group: neon-worker}
+        - {src: apps.json.j2, dest: apps.json, group: neon-apps}
       # config.json carries the Kuma push token.
       diff: false
       notify: Restart Neon services
+
+    # One socket per application, read by Caddy through the group its directory hands down.
+    - name: Declare the runtime directory of the applications
+      ansible.builtin.copy:
+        dest: /etc/tmpfiles.d/neon-apps.conf
+        content: |
+          d /run/neon-apps 2750 neon-apps neon-dashboard -
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Create the runtime directory of the applications
+      ansible.builtin.command:
+        argv: [/usr/bin/systemd-tmpfiles, --create, /etc/tmpfiles.d/neon-apps.conf]
+      changed_when: false
 
     - name: Install service units
       ansible.builtin.template:
@@ -299,6 +334,8 @@
       loop:
         - neon-worker.socket
         - neon-worker.service
+        - neon-apps.socket
+        - neon-apps.service
         - neon-controller.service
         - neon-failure@.service
         - neon-dashboard.service
@@ -322,6 +359,8 @@
         - {unit: neon-controller.service, enabled: false}
         - {unit: neon-worker.socket, enabled: false}
         - {unit: neon-worker.service}
+        - {unit: neon-apps.service, enabled: false}
+        - {unit: neon-apps.socket, enabled: false}
       when: not neon_runner_start | bool
 
     - name: Enable the configured runner
@@ -332,6 +371,8 @@
         state: started
       loop:
         - neon-worker.socket
+        - neon-apps.socket
+        - neon-apps.service
         - neon-controller.service
         - neon-dashboard.timer
         - neon-backup.timer

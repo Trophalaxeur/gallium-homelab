@@ -1,8 +1,8 @@
 [Unit]
 Description=Neon controller
-After=network-online.target neon-worker.socket
+After=network-online.target neon-worker.socket neon-apps.socket
 Wants=network-online.target
-Requires=neon-worker.socket
+Requires=neon-worker.socket neon-apps.socket
 # Five failures in ten minutes leave the unit failed: neon-failure@ pushes Kuma down and mails.
 StartLimitIntervalSec=10min
 StartLimitBurst=5
@@ -25,7 +25,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
 ProtectSystem=strict
-ReadWritePaths=/var/lib/neon/control /var/lib/neon/spool -{{ neon_runner_sim_path }}
+ReadWritePaths=/var/lib/neon/control /var/lib/neon/spool /var/lib/neon/apps-spool -{{ neon_runner_sim_path }}
 
 [Install]
 WantedBy=multi-user.target

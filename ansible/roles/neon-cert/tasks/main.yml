@@ -5,12 +5,17 @@
 # DNS key stays on adguard, and adguard's daily `acme.sh --cron` renews and
 # re-pushes. The deploy keypair comes from the first play of neon-runner.yml.
 
+# The wildcard covers the applications of the test environment, whose names then
+# stay out of the public certificate logs. acme.sh itself skips (rc 2) a
+# certificate that is still good for the same names.
+#
 # EC-384: acme.sh (since its 2026-12 update on adguard) refuses a new EC-256
 # key without --force.
 - name: Issue certificate for {{ neon_dashboard_domain }}
   ansible.builtin.command: >
     /root/.acme.sh/acme.sh --issue
     -d {{ neon_dashboard_domain }}
+    -d *.{{ neon_dashboard_domain }}
     --dns dns_online
     --server letsencrypt
     --accountemail {{ acme_email }}
@@ -22,8 +27,6 @@
   failed_when: acme_issue_neon.rc not in [0, 2]
   changed_when: acme_issue_neon.changed and acme_issue_neon.rc == 0
   no_log: true
-  args:
-    creates: /root/.acme.sh/{{ neon_dashboard_domain }}_ecc/{{ neon_dashboard_domain }}.cer
 
 - name: Refresh adguard's known host key for the neon VM
   ansible.builtin.known_hosts:

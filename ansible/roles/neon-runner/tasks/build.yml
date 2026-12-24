@@ -62,6 +62,11 @@
   environment:
     PATH: "/opt/neon/node-v{{ neon_runner_node_version }}/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
+# The release in use stays, for a rollback; the images of the older ones would fill the disk. Before the builds, which
+# need the room.
+- name: Remove the releases before the one in use
+  ansible.builtin.import_tasks: prune.yml
+
 - name: Select the runner release
   ansible.builtin.file:
     src: "/opt/neon/releases/{{ neon_runner_commit }}"
@@ -71,30 +76,30 @@
     group: root
   notify: Restart Neon services
 
-- name: Check the worker subordinate ID allocations
+- name: Check the subordinate ID allocations
   ansible.builtin.command:
     argv:
       - /usr/bin/awk
       - "-F:"
-      - '$1 == "neon-worker" && $3 >= 65536 { found=1 } END { exit !found }'
-      - "{{ item }}"
-  loop:
-    - /etc/subuid
-    - /etc/subgid
+      - '$1 == "{{ item.0 }}" && $3 >= 65536 { found=1 } END { exit !found }'
+      - "{{ item.1 }}"
+  loop: "{{ ['neon-worker', 'neon-apps'] | product(['/etc/subuid', '/etc/subgid']) }}"
   changed_when: false
 
-- name: Keep the worker user manager available at boot
+- name: Keep the user managers of the container users available at boot
   ansible.builtin.command:
     argv:
       - /usr/bin/loginctl
       - enable-linger
-      - neon-worker
-    creates: /var/lib/systemd/linger/neon-worker
+      - "{{ item }}"
+    creates: "/var/lib/systemd/linger/{{ item }}"
+  loop: [neon-worker, neon-apps]
 
-- name: Start the worker user manager
+- name: Start the user managers of the container users
   ansible.builtin.systemd_service:
-    name: "user@{{ ansible_facts.getent_passwd['neon-worker'][1] }}.service"
+    name: "user@{{ ansible_facts.getent_passwd[item][1] }}.service"
     state: started
+  loop: [neon-worker, neon-apps]
 
 # sim runs the scripted agent (a scripted Codex App Server replaces codex);
 # hybrid and live run the real CLIs.
@@ -137,3 +142,57 @@
 - name: Record the worker image ID
   ansible.builtin.set_fact:
     neon_runner_worker_image_id: "sha256:{{ (neon_runner_image_inspect.stdout | from_json | first).Id }}"
+
+# Heavy, and rarely new: its tag follows the content of its Containerfile, not the runner commit. The worker looks at
+# the candidates with it, the test environment runs the applications in it.
+- name: Read the version of the browser image
+  ansible.builtin.stat:
+    path: "/opt/neon/src/{{ neon_runner_commit }}/runner/Containerfile.browser"
+    checksum_algorithm: sha256
+  register: neon_runner_browser_file
+
+- name: Build the browser image in both rootless stores
+  vars:
+    neon_runner_browser_tag: "localhost/neon-browser:{{ neon_runner_browser_file.stat.checksum[:12] }}"
+    neon_runner_as_worker: >-
+      runuser -u neon-worker -- env HOME=/var/lib/neon/worker
+      XDG_RUNTIME_DIR=/run/user/{{ ansible_facts.getent_passwd['neon-worker'][1] }} podman
+    neon_runner_as_apps: >-
+      runuser -u neon-apps -- env HOME=/var/lib/neon/apps
+      XDG_RUNTIME_DIR=/run/user/{{ ansible_facts.getent_passwd['neon-apps'][1] }} podman
+  block:
+    - name: Build the browser image for the worker
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          if {{ neon_runner_as_worker }} image exists {{ neon_runner_browser_tag }}; then exit 0; fi
+          {{ neon_runner_as_worker }} build --pull=missing --file Containerfile.browser --tag {{ neon_runner_browser_tag }} .
+          echo built
+        chdir: "/opt/neon/src/{{ neon_runner_commit }}/runner"
+        executable: /bin/bash
+      register: neon_runner_browser_build
+      changed_when: "'built' in neon_runner_browser_build.stdout_lines"
+
+    - name: Copy the browser image to the test environment
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          if {{ neon_runner_as_apps }} image exists {{ neon_runner_browser_tag }}; then exit 0; fi
+          {{ neon_runner_as_worker }} save {{ neon_runner_browser_tag }} | {{ neon_runner_as_apps }} load
+          echo copied
+        chdir: /
+        executable: /bin/bash
+      register: neon_runner_browser_copy
+      changed_when: "'copied' in neon_runner_browser_copy.stdout_lines"
+
+    - name: Read the browser image ID in the test environment
+      ansible.builtin.command:
+        cmd: "{{ neon_runner_as_apps }} image inspect {{ neon_runner_browser_tag }}"
+        chdir: /
+      register: neon_runner_browser_inspect
+      changed_when: false
+
+# The copy keeps the ID: one value for both configurations.
+- name: Record the browser image ID
+  ansible.builtin.set_fact:
+    neon_runner_browser_image_id: "sha256:{{ (neon_runner_browser_inspect.stdout | from_json | first).Id }}"

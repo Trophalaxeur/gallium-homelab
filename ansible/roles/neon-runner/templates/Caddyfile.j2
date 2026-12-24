@@ -1,14 +1,11 @@
 # Managed by Ansible (neon-runner role) — do not edit on the host.
 #
-# Neon's read-only dashboard, regenerated every minute by neon-dashboard.timer.
 # LAN only (Proxmox firewall on the VM NIC). A client certificate signed by the
 # homelab client CA and listed in client-certs.pem is required: no certificate,
 # or a removed one, and the TLS handshake fails before any HTTP. Server
-# certificate issued on adguard and pushed here (neon-cert role).
-#
-# The pages carry no script and load nothing external; the policy below keeps
-# it that way. No `log` directive: nothing to record about a read-only page.
-{{ neon_dashboard_domain }} {
+# certificate issued on adguard and pushed here (neon-cert role), for the
+# dashboard and every name below it.
+(devices) {
     tls /etc/caddy/cert/cert.pem /etc/caddy/cert/key.pem {
         client_auth {
             mode require_and_verify
@@ -18,6 +15,13 @@
             }
         }
     }
+}
+
+# Neon's read-only dashboard, regenerated every minute by neon-dashboard.timer.
+# The pages carry no script and load nothing external; the policy below keeps
+# it that way. No `log` directive: nothing to record about a read-only page.
+{{ neon_dashboard_domain }} {
+    import devices
     header {
         Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         X-Content-Type-Options nosniff
@@ -25,4 +29,14 @@
     }
     root * /var/lib/neon/dashboard
     file_server
+}
+
+# Neon's test environment: the application of each project, which listens on a
+# socket named after it (neon-apps.service). A new one needs no change here.
+*.{{ neon_dashboard_domain }} {
+    import devices
+    reverse_proxy unix//run/neon-apps/{labels.{{ neon_dashboard_domain.split('.') | length }}}/app.sock
+    handle_errors {
+        respond "No application answers here." {err.status_code}
+    }
 }

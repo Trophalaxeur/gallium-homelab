@@ -23,6 +23,11 @@
   'spoolPath': '/var/lib/neon/spool',
   'workspacePath': '/var/lib/neon/control/git',
   'workerSocket': '/run/neon/worker.sock',
+  'apps': {
+    'socket': '/run/neon/apps.sock',
+    'spoolPath': '/var/lib/neon/apps-spool',
+    'domain': neon_dashboard_domain
+  },
   'pollMs': neon_runner_poll_ms | int,
   'projects': [shared | combine({
     'owner': neon_runner_project_owner,
