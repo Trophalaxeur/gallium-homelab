@@ -115,6 +115,9 @@ waits for approval (`waiting_approval`). `/neon execute <lot>@v<N>` then runs it
 commands (`answer`, `resume`, `calibration`, `promote`) are in `runner/README.md` of
 neon-agents.
 
+With `neon_runner_autonomy: autonomous`, `/neon start` is the only comment a request needs: Neon approves, answers, merges and
+moves `main` by itself, and mails when a critical matter waits for you. The default is `supervised`.
+
 In `sim`, a `neon-sim:` line selects the scripted behaviour (`runner/src/sim/script.ts`):
 `question | red | outside | blocked | assume | leak` on a POC issue;
 `question | fix | story | backlog | flood | bad-ref | cycle | overbuilt | planner-blocked` on a steering issue, and
@@ -183,6 +186,8 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
   and sends one mail. Nothing starts until the cause is fixed and `neon admin resume` is run.
 - **Unit failures.** Five controller failures in ten minutes, or a worker failure, start `neon-failure@<unit>`, which
   pushes `down` and mails.
+- **Usage mail.** `neon-usage.timer` mails every day at 07:00 (Paris) what the agents used the day before: tokens by request and by
+  agent, share of the Codex quota, the last seven days. It replaces the mail of the old `neon` LXC, which only counted Multica.
 - **Dashboard.** `neon-dashboard.timer` regenerates `/var/lib/neon/dashboard` every minute (index, one report per
   run, hypothesis register, refusals). Caddy serves it read-only at `https://neon-vm.flefevre.fr` (LAN only,
   `neon-vm.flefevre.fr` until LXC 101 is retired) and requires a client certificate: the client CA and the device

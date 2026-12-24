@@ -31,7 +31,8 @@
     'policySha': neon_runner_effective_policy_sha,
     'issueNumbers': neon_runner_issue_numbers,
     'steeringIssues': neon_runner_steering_issues,
-    'writePaths': neon_runner_write_paths
+    'writePaths': neon_runner_write_paths,
+    'autonomy': neon_runner_autonomy
   })] + others,
   'alerts': alerts
 } | combine(github, optional)) | to_nice_json(indent=2) }}

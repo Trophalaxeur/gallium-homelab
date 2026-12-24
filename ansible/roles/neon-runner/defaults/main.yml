@@ -40,6 +40,10 @@ neon_runner_steering_issues: []
 # Operator bound on what a story may write, intersected with the repository contract.
 # An entry ending with / covers a directory, any other entry one file.
 neon_runner_write_paths: [docs/]
+# Time zone of the daily usage mail (07:00 there, about the day before).
+neon_runner_usage_timezone: Europe/Paris
+# supervised: the maintainer approves, answers and promotes. autonomous: Neon does, critical matters excepted.
+neon_runner_autonomy: supervised
 # Numeric GitHub user IDs allowed to command Neon (17 = the scenarios' maintainer).
 neon_runner_actor_ids: [17]
 
@@ -49,6 +53,6 @@ neon_runner_policy_sha: ""
 neon_runner_app_id: 0
 neon_runner_installation_id: 0
 # live only: more repositories of the same App installation, five projects at most in all. Each entry uses
-# the runner's own keys, {owner, name, id, policySha, writePaths}; base branch, actors and publish are the
+# the runner's own keys, {owner, name, id, policySha, writePaths, autonomy}; base branch, actors and publish are the
 # settings above unless the entry overrides them (baseRef, actorIds, publish).
 neon_runner_other_projects: []
