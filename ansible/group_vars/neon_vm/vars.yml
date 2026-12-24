@@ -13,7 +13,7 @@ neon_runner_project_owner: Trophalaxeur
 neon_runner_project_name: neon-test-apps
 neon_runner_project_id: 1507614237
 # Seed commit of the repository: it holds the approved .neon/config.json.
-neon_runner_policy_sha: "2b6f0f05e17e4f9591a7725f9abe38e5cd808246"
+neon_runner_policy_sha: "1a9cc47bfb78f196b192da4c4f8493adf1301629"
 # Trophalaxeur
 neon_runner_actor_ids: [6755684]
 neon_runner_write_paths: [src/, test/, docs/]
@@ -22,4 +22,4 @@ neon_runner_issue_numbers: []
 neon_runner_steering_issues:
   - { number: 1, lot: lot-pilote }
 # neon-agents commit the runner and the worker image are built from.
-neon_runner_commit: "dfd280f6fa633e7ee5f74936cf162971b85d90dc"
+neon_runner_commit: "94f0bdef88725b5592d975ec3990a0299bec6184"
