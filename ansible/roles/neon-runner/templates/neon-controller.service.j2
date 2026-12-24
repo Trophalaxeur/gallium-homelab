@@ -16,6 +16,8 @@ SupplementaryGroups=neon-spool
 UMask=0007
 WorkingDirectory=/opt/neon/runner
 Environment=HOME=/var/lib/neon/control
+# The times told in a report.
+Environment=TZ={{ neon_runner_timezone }}
 ExecStart=/usr/bin/flock --nonblock --no-fork /var/lib/neon/control/controller.lock /opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js control --config /etc/neon/config.json
 Restart=on-failure
 # Restarts do not count as failures: OnFailure= alerts once, when they are exhausted.

@@ -15,6 +15,7 @@
       - neon_runner_project_id | int > 0
       - neon_runner_sim_seed in ['recette', 'shelf', 'pantry']
       - neon_runner_actor_ids | length > 0
+      - not neon_runner_front_desk or (neon_runner_front_desk.owner and neon_runner_front_desk.name and neon_runner_front_desk.id | int > 0)
     fail_msg: Supply the runner settings described in docs/neon.md.
 
 - name: Validate the GitHub App settings
@@ -24,8 +25,6 @@
       - neon_runner_installation_id | int > 0
       - neon_runner_policy_sha is match('^[a-f0-9]{40}$')
       - vault_neon_github_app_pem | default('') | length > 0
-      - neon_runner_other_projects | length <= 4
-      - neon_runner_other_projects | rejectattr('policySha', 'match', '^[a-f0-9]{40}$') | length == 0
     fail_msg: live mode needs the App IDs, the approved policy commit and vault_neon_github_app_pem.
   no_log: true
   when: neon_runner_mode == 'live'

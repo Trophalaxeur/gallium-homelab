@@ -18,12 +18,13 @@
 }
 
 # Neon's read-only dashboard, regenerated every minute by neon-dashboard.timer.
-# The pages carry no script and load nothing external; the policy below keeps
-# it that way. No `log` directive: nothing to record about a read-only page.
+# The pages carry no script and load only the pictures beside them; the policy
+# below keeps it that way. No `log` directive: nothing to record about a
+# read-only page.
 {{ neon_dashboard_domain }} {
     import devices
     header {
-        Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         X-Content-Type-Options nosniff
         Referrer-Policy no-referrer
     }

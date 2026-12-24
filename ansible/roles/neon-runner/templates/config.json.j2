@@ -12,11 +12,13 @@
   'actorIds': neon_runner_actor_ids,
   'publish': neon_runner_publish | bool
 } %}
-{% set others = [] %}
-{% for project in neon_runner_other_projects %}
-{%   set _ = others.append(shared | combine(project)) %}
-{% endfor %}
 {% set optional = {'models': neon_runner_models} if neon_runner_models else {} %}
+{% if neon_runner_front_desk %}
+{%   set optional = optional | combine({
+  'frontDesk': {'actorIds': neon_runner_actor_ids} | combine(neon_runner_front_desk),
+  'dashboardUrl': 'https://' ~ neon_dashboard_domain
+}) %}
+{% endif %}
 {{ ({
   'mode': neon_runner_mode,
   'statePath': '/var/lib/neon/control/state.sqlite',
@@ -38,6 +40,6 @@
     'steeringIssues': neon_runner_steering_issues,
     'writePaths': neon_runner_write_paths,
     'autonomy': neon_runner_autonomy
-  })] + others,
+  })],
   'alerts': alerts
 } | combine(github, optional)) | to_nice_json(indent=2) }}

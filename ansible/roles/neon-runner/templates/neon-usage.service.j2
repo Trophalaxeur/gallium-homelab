@@ -10,7 +10,7 @@ UMask=0077
 WorkingDirectory=/opt/neon/runner
 Environment=HOME=/var/lib/neon/control
 # The days of the report are cut in this time zone.
-Environment=TZ={{ neon_runner_usage_timezone }}
+Environment=TZ={{ neon_runner_timezone }}
 ExecStart=/opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js admin usage --config /etc/neon/config.json --mail
 NoNewPrivileges=yes
 PrivateTmp=yes

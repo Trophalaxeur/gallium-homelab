@@ -165,7 +165,7 @@ Then check `worker_podman info` (rootless, cgroup v2) and `sudo -u neon-worker t
 
 ## Journal, alerts and dashboard
 
-The controller journals every transition in its SQLite state (schema 4, migrated in place from an older one when it starts).
+The controller journals every transition in its SQLite state (schema 5, migrated in place from an older one when it starts).
 Operator commands run as `neon-control` and read `/etc/neon/config.json`:
 
 ```bash
@@ -191,8 +191,8 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
   pushes `down` and mails.
 - **Usage mail.** `neon-usage.timer` mails every day at 07:00 (Paris) what the agents used the day before: tokens by request and by
   agent, share of the Codex quota, the last seven days. It replaces the mail of the old `neon` LXC, which only counted Multica.
-- **Dashboard.** `neon-dashboard.timer` regenerates `/var/lib/neon/dashboard` every minute (index, one report per
-  run, hypothesis register, refusals). Caddy serves it read-only at `https://neon-vm.flefevre.fr` (LAN only,
+- **Dashboard.** `neon-dashboard.timer` regenerates `/var/lib/neon/dashboard` every minute (index, one page per
+  request that is over, one per run, hypothesis register, refusals). Caddy serves it read-only at `https://neon-vm.flefevre.fr` (LAN only,
   `neon-vm.flefevre.fr` until LXC 101 is retired) and requires a client certificate: the client CA and the device
   list are palladium's (`roles/palladium/files`, [palladium.md](palladium.md#add-a-device)), so a device that reaches
   Home Assistant from outside also reads the dashboard, and revoking it there then re-running `neon-runner.yml`
@@ -243,7 +243,7 @@ sudo sh -c 'cat /sys/fs/cgroup/system.slice/neon-apps.service/*/memory.max'   # 
 
 1. **GitHub App** (Settings → Developer settings → GitHub Apps → New): any free name, any homepage URL, webhook **off**
    (Neon polls, the VM is not exposed), installable on this account only. Repository permissions: Contents, Issues and
-   Pull requests read and write, Metadata read; everything else stays at no access. Without the Workflows permission,
+   Pull requests read and write, Metadata read; everything else stays at no access (the [front desk](#front-desk) adds one). Without the Workflows permission,
    GitHub itself refuses a push that touches `.github/workflows/`.
 2. Install it on the recette repository **only**. The App ID is on the App page; the installation ID ends the URL of the
    installation (`/installations/<id>`).
@@ -261,12 +261,41 @@ sudo sh -c 'cat /sys/fs/cgroup/system.slice/neon-apps.service/*/memory.max'   # 
 | `neon_runner_actor_ids` | numeric GitHub user IDs allowed to command Neon (`gh api user --jq .id`) |
 | `neon_runner_issue_numbers` | `[]`: any issue of the repository can then steer a lot |
 | `neon_runner_steering_issues` | optional lot names, `[{number, lot}]`; issue 12 steers `lot-12` without one |
-| `neon_runner_other_projects` | more repositories of the same App installation, `[{owner, name, id, policySha, writePaths}]`; install the App on each one first |
+| `neon_runner_front_desk` | optional, `{owner, name, id}`: the repository of the [front desk](#front-desk) |
+
+## Front desk
+
+A private repository where each issue is one request, in plain words. Neon reads it, finds the project it is about or creates
+one, works there, and closes the issue on a report. No command is needed: opening the issue is the request.
+
+1. Create the repository, private, with nothing in it but a README.
+2. Give the App the repository permission **"Repository creation"**, read and write (App settings → Permissions), then accept the
+   change on its installation: GitHub asks by mail, or shows it on the installation page. Neon creates private repositories
+   with it, under your account, and nothing else: "Administration" stays at no access. Without this permission, Neon still serves
+   the projects it knows, and says on the issue what it needs to create one.
+3. Add the repository to the installation of the App ("Only select repositories").
+4. Set `neon_runner_front_desk`, with the ID from `gh api repos/<owner>/<name> --jq .id`, and rerun `neon-runner.yml`.
+
+- **What Neon creates.** A private repository under the same owner, named after the request, with the specification it wrote
+  from the request, the checks, the licence (CC BY-NC 4.0) and its contract, `.neon/config.json`. It is `autonomous` from the start.
+  Neon keeps the list of these projects in its state, so nothing is to add here. Three per 24 hours at most
+  (`projectsPer24h` in `neon_runner_front_desk`).
+- **An existing project.** Those of this file, and those Neon created. Any other repository stays out of its reach until you open it.
+- **What needs you.** Only a critical matter: safety, spending, private data, the law, something irreversible, or work outside the
+  request. Neon asks on the issue and by mail. Close the issue Neon opened in the project to drop a request.
+- **The report.** What was done, what was chosen without asking, what went wrong, who stepped in and what is left to check, in the
+  language of the request: on the issue, by mail, and on the dashboard with the pictures and the facts of the journal.
+- **What you did by hand** on the VM is not in the journal, unless you say it. A report counts it then:
+
+```bash
+neon admin note --reason "Freed the disk and restarted the worker" [--repo <name>] [--issue <n>]
+```
 
 ## Backup and restore
 
 `neon-backup.timer` copies the state every hour to `/var/lib/neon/control/backups` (one checked file each, 48 kept); a
-failure alerts like any other unit. The daily PBS backup of the VM holds these copies too. To go back to one:
+failure alerts like any other unit. The daily PBS backup of the VM holds these copies too, and the pictures of the reports
+(`/var/lib/neon/control/pictures`), which the hourly copy leaves out. To go back to one:
 
 ```bash
 sudo systemctl stop neon-controller.service
