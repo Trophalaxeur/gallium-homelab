@@ -5,6 +5,8 @@ neon_runner_mode: live
 neon_runner_start: true
 # false = Neon only reads GitHub. Writes allowed since 2026-12-23.
 neon_runner_publish: true
+# Neon approves, answers, merges and moves main by itself; critical matters wait for the maintainer (since 2026-12-24).
+neon_runner_autonomy: autonomous
 neon_runner_app_id: 6351169
 neon_runner_installation_id: 196254203
 neon_runner_project_owner: Trophalaxeur
@@ -20,4 +22,4 @@ neon_runner_issue_numbers: []
 neon_runner_steering_issues:
   - { number: 1, lot: lot-pilote }
 # neon-agents commit the runner and the worker image are built from.
-neon_runner_commit: "9dcded52a1732ea45a633a43d2d9809453816447"
+neon_runner_commit: "793fa52adbbfe0b8ea505d0f1f0ae8e4873bf665"
