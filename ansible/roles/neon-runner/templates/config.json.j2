@@ -7,6 +7,15 @@
 {% if vault_kuma_push_neon is defined %}
 {%   set alerts = alerts | combine({'kumaPushUrl': uptime_kuma_push_base ~ '/' ~ vault_kuma_push_neon}) %}
 {% endif %}
+{% set shared = {
+  'baseRef': neon_runner_base_ref,
+  'actorIds': neon_runner_actor_ids,
+  'publish': neon_runner_publish | bool
+} %}
+{% set others = [] %}
+{% for project in neon_runner_other_projects %}
+{%   set _ = others.append(shared | combine(project)) %}
+{% endfor %}
 {% set optional = {'models': neon_runner_models} if neon_runner_models else {} %}
 {{ ({
   'mode': neon_runner_mode,
@@ -15,17 +24,14 @@
   'workspacePath': '/var/lib/neon/control/git',
   'workerSocket': '/run/neon/worker.sock',
   'pollMs': neon_runner_poll_ms | int,
-  'projects': [{
+  'projects': [shared | combine({
     'owner': neon_runner_project_owner,
     'name': neon_runner_project_name,
     'id': neon_runner_project_id | int,
-    'baseRef': neon_runner_base_ref,
     'policySha': neon_runner_effective_policy_sha,
     'issueNumbers': neon_runner_issue_numbers,
     'steeringIssues': neon_runner_steering_issues,
-    'actorIds': neon_runner_actor_ids,
-    'writePaths': neon_runner_write_paths,
-    'publish': neon_runner_publish | bool
-  }],
+    'writePaths': neon_runner_write_paths
+  })] + others,
   'alerts': alerts
 } | combine(github, optional)) | to_nice_json(indent=2) }}

@@ -214,6 +214,7 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
 | `neon_runner_actor_ids` | numeric GitHub user IDs allowed to command Neon (`gh api user --jq .id`) |
 | `neon_runner_issue_numbers` | `[]`: any issue of the repository can then steer a lot |
 | `neon_runner_steering_issues` | optional lot names, `[{number, lot}]`; issue 12 steers `lot-12` without one |
+| `neon_runner_other_projects` | more repositories of the same App installation, `[{owner, name, id, policySha, writePaths}]`; install the App on each one first |
 
 ## Backup and restore
 

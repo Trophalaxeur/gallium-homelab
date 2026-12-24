@@ -48,3 +48,7 @@ neon_runner_actor_ids: [17]
 neon_runner_policy_sha: ""
 neon_runner_app_id: 0
 neon_runner_installation_id: 0
+# live only: more repositories of the same App installation, five projects at most in all. Each entry uses
+# the runner's own keys, {owner, name, id, policySha, writePaths}; base branch, actors and publish are the
+# settings above unless the entry overrides them (baseRef, actorIds, publish).
+neon_runner_other_projects: []

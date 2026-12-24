@@ -24,6 +24,8 @@
       - neon_runner_installation_id | int > 0
       - neon_runner_policy_sha is match('^[a-f0-9]{40}$')
       - vault_neon_github_app_pem | default('') | length > 0
+      - neon_runner_other_projects | length <= 4
+      - neon_runner_other_projects | rejectattr('policySha', 'match', '^[a-f0-9]{40}$') | length == 0
     fail_msg: live mode needs the App IDs, the approved policy commit and vault_neon_github_app_pem.
   no_log: true
   when: neon_runner_mode == 'live'
