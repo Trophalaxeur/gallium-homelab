@@ -7,8 +7,8 @@ description: "Provision the neon VM, its network zone and the Neon runner, in si
 
 VM 109 `neon` (192.168.1.69, 2 vCPU, 4 GiB RAM, 30 GiB disk) runs the Neon controller, its rootless Podman worker and
 the test environment where the applications of the projects are put online.
-It replaces the `neon` LXC (101, Multica), which stays untouched until the VM takes over the `neon.*` names. Until
-then the VM answers to `neon-vm.lan` and `neon-vm.flefevre.fr`.
+It replaces the `neon` LXC (101, Multica), which stays until its last phase and keeps the name `neon.lan` until then. The VM
+answers to `neon.flefevre.fr` for the web pages and to `neon-vm.lan` for SSH.
 The design lives in [neon-agents](https://github.com/Trophalaxeur/neon-agents) (`docs/neon/`, `runner/README.md`).
 
 | Piece | Where |
@@ -193,8 +193,8 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
   agent, what they would cost through the API (nothing is billed, the subscription is a flat price), share of the Codex quota split between
   Neon and the rest of the account, the last seven days. It replaces the mail of the old `neon` LXC, which only counted Multica.
 - **Dashboard.** `neon-dashboard.timer` regenerates `/var/lib/neon/dashboard` every minute (index, one page per
-  request that is over, one per run, hypothesis register, refusals). Caddy serves it read-only at `https://neon-vm.flefevre.fr`
-  (until LXC 101 is retired), on the LAN and [through palladium](palladium.md) from outside, and requires a client certificate: the client CA and the device
+  request that is over, one per run, hypothesis register, refusals). Caddy serves it read-only at `https://neon.flefevre.fr`,
+  on the LAN and [through palladium](palladium.md) from outside, and requires a client certificate: the client CA and the device
   list are palladium's (`roles/palladium/files`, [palladium.md](palladium.md#add-a-device)), so a device that reaches
   Home Assistant from outside also reads the dashboard, and revoking it there then re-running `neon-runner.yml`
   revokes it here. The server certificate is issued on adguard (`neon-cert` role, acme.sh DNS-01) and pushed to the
@@ -215,7 +215,7 @@ agents, the checks and the application then find them read-only, still without a
 ## Test environment
 
 A project whose `.neon/config.json` has an `app` block (`start`, `port`, and `data` if it stores anything) gets its application
-online at `https://<repository name>.neon-vm.flefevre.fr` each time a request is done. Same client
+online at `https://<repository name>.neon.flefevre.fr` each time a request is done. Same client
 certificates as the dashboard, at home and from outside, where palladium checks the device first. A new project needs no change here: one wildcard name in AdGuard and one in the public
 DNS, one wildcard certificate on each of the two hosts, one Caddy site on each.
 

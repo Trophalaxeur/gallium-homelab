@@ -24,7 +24,7 @@ decides by name:
 │                                                         │
 │  hassium ── client certificate? ── no ──→ refused       │
 │  photos ─── client certificate? ── no ──→ refused       │
-│  neon-vm ── client certificate? ── no ──→ refused       │
+│  neon    ── client certificate? ── no ──→ refused       │
 │  share ──── none asked ──→ immich-public-proxy          │
 └─────┬──────────────┬──────────────┬───────────────┬─────┘
       │ yes          │ yes          │ yes           │ shared albums,
@@ -36,8 +36,8 @@ decides by name:
 |---|---|---|
 | `hassium.flefevre.fr` | hassium (`.66`), Home Assistant | a client certificate |
 | `photos.flefevre.fr` | immich (`.63`) | a client certificate |
-| `neon-vm.flefevre.fr` | the neon VM (`.69`), dashboard of Neon | a client certificate |
-| `<application>.neon-vm.flefevre.fr` | the neon VM (`.69`), [test environment](neon.md#test-environment) | a client certificate |
+| `neon.flefevre.fr` | the neon VM (`.69`), dashboard of Neon | a client certificate |
+| `<application>.neon.flefevre.fr` | the neon VM (`.69`), [test environment](neon.md#test-environment) | a client certificate |
 | `share.flefevre.fr` | immich-public-proxy, on palladium | the share password |
 
 Without a valid client certificate, a scanner never sees a login page, so a
@@ -152,7 +152,7 @@ palladium that the device is allowed; they come from a private CA:
   Otherwise Home Assistant sees every remote request as coming from palladium,
   and five failed logins from anywhere ban the gateway — that is, every remote
   client.
-- **Public DNS**: `hassium`, `photos`, `share`, `neon-vm` and `*.neon-vm` are A records at Online.net
+- **Public DNS**: `hassium`, `photos`, `share`, `neon` and `*.neon` are A records at Online.net
   to the line's **fixed** IPv4 (free Orange Pro option, activated 2026-10-29),
   so there is no DynDNS client or third party to depend on. A CAA record per
   name (step 7) can restrict certificates to this acme.sh account, over DNS-01.
@@ -211,11 +211,11 @@ the switch-over.
    ```
 
 7. **Online.net DNS**:
-   - `photos`, `hassium`, `share`, `neon-vm`, `*.neon-vm`: A records to that address, TTL 3600 (300
+   - `photos`, `hassium`, `share`, `neon`, `*.neon`: A records to that address, TTL 3600 (300
      while an address change is coming).
    - **Activate the zone version** once edited: Online.net publishes nothing
      until then. Check with `dig +short hassium.flefevre.fr @ns0.online.net`.
-   - On each of these names but the wildcard, which follows `neon-vm`, if the zone editor offers the CAA type:
+   - On each of these names but the wildcard, which follows `neon`, if the zone editor offers the CAA type:
 
      ```
      0 issue "letsencrypt.org; validationmethods=dns-01; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/3299932925"

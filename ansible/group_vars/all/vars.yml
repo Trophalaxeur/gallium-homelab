@@ -6,8 +6,8 @@ thallium_ip: "192.168.1.20"
 neon_ip: "192.168.1.60"
 neon_vm_ip: "192.168.1.69"
 # Neon's read-only dashboard, and its applications below that name: AdGuard
-# rewrite → .69, palladium from outside, client certificate required. Becomes neon.flefevre.fr when LXC 101 is retired.
-neon_dashboard_domain: "neon-vm.flefevre.fr"
+# rewrite → .69, palladium from outside, client certificate required.
+neon_dashboard_domain: "neon.flefevre.fr"
 pbs_ip: "192.168.1.62"
 immich_ip: "192.168.1.63"
 printer_ip: "192.168.1.29"       # Brother printer, DHCP-reserved on Livebox (MAC 48:45:E6:53:DE:D9)
