@@ -56,3 +56,7 @@ neon_runner_installation_id: 0
 # it is about, works there and reports on the issue. projectsPer24h (3) caps the repositories it creates.
 # Without it, Neon works in the project above only.
 neon_runner_front_desk: {}
+# live or cached: requests may have facts looked up on the web, for the project above and those Neon creates.
+# Empty: nobody searches. The questions leave the house: names and words that must not go in them are the list
+# vault_neon_private_words in the apps vault.
+neon_runner_research: ""

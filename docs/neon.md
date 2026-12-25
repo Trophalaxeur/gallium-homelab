@@ -276,6 +276,7 @@ sudo sh -c 'cat /sys/fs/cgroup/system.slice/neon-apps.service/*/memory.max'   # 
 | `neon_runner_issue_numbers` | `[]`: any issue of the repository can then steer a lot |
 | `neon_runner_steering_issues` | optional lot names, `[{number, lot}]`; issue 12 steers `lot-12` without one |
 | `neon_runner_front_desk` | optional, `{owner, name, id}`: the repository of the [front desk](#front-desk) |
+| `neon_runner_research` | optional, `live` or `cached`: facts are [looked up on the web](#web-research) |
 
 ## Front desk
 
@@ -304,6 +305,25 @@ one, works there, and closes the issue on a report. No command is needed: openin
 ```bash
 neon admin note --reason "Freed the disk and restarted the worker" [--repo <name>] [--issue <n>]
 ```
+
+## Web research
+
+With `neon_runner_research: live`, Neon looks up on the web the facts a request depends on, such as a legal rate, before it plans the work:
+five questions at most, one search per request. `cached` reads pages the provider keeps instead of the sites themselves: a little safer,
+less fresh. Empty, the default, nobody searches.
+
+- **What leaves the house.** The questions, sent to OpenAI and from there to search engines. The agent that searches sees nothing else, and
+  the firewall of the VM does not change. Code refuses a question with an address, a telephone number, an e-mail, a credential, a `.lan` name or the
+  owner of the repository.
+- **Names it cannot guess** (family, street, town, employer) go in the apps vault, never in this repository, and Neon refuses any
+  question that holds one, whatever its case and accents. Leave out everyday words, which would block harmless questions:
+
+```yaml
+vault_neon_private_words: [<first name>, <street>, <town>]
+```
+
+- **What comes back.** Facts with their page, shown on the issue, in the report and in the product. The searches of each run are in its journal:
+  `neon trace show <run> --format json`, field `searches`.
 
 ## Backup and restore
 

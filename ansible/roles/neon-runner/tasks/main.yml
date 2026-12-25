@@ -15,6 +15,7 @@
       - neon_runner_project_id | int > 0
       - neon_runner_sim_seed in ['recette', 'shelf', 'pantry']
       - neon_runner_actor_ids | length > 0
+      - neon_runner_research in ['', 'live', 'cached']
       - not neon_runner_front_desk or (neon_runner_front_desk.owner and neon_runner_front_desk.name and neon_runner_front_desk.id | int > 0)
     fail_msg: Supply the runner settings described in docs/neon.md.
 

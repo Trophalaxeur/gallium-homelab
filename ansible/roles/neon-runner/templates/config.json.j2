@@ -19,6 +19,11 @@
   'dashboardUrl': 'https://' ~ neon_dashboard_domain
 }) %}
 {% endif %}
+{% if neon_runner_research %}
+{%   set optional = optional | combine({
+  'research': {'mode': neon_runner_research, 'privateWords': vault_neon_private_words | default([])}
+}) %}
+{% endif %}
 {{ ({
   'mode': neon_runner_mode,
   'statePath': '/var/lib/neon/control/state.sqlite',
@@ -44,6 +49,6 @@
     'steeringIssues': neon_runner_steering_issues,
     'writePaths': neon_runner_write_paths,
     'autonomy': neon_runner_autonomy
-  })],
+  }) | combine({'research': true} if neon_runner_research else {})],
   'alerts': alerts
 } | combine(github, optional)) | to_nice_json(indent=2) }}
