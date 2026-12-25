@@ -38,8 +38,9 @@
 # Neon's test environment: the application of each project, which listens on a
 # socket named after it (neon-apps.service). A new one needs no change here.
 # An application has no network, but the browser that shows it has one: the policy
-# keeps its pages from loading or sending anything elsewhere. An application may
-# add a stricter one, both then apply.
+# keeps its pages from loading anything elsewhere, or sending it there in the
+# background. It cannot keep a page from leading the browser to another address.
+# An application may add a stricter policy, both then apply.
 *.{{ neon_dashboard_domain }} {
     import devices
     header {

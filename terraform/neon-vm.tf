@@ -194,7 +194,7 @@ resource "proxmox_virtual_environment_firewall_rules" "neon_vm" {
     proto   = "tcp"
     dport   = "443"
     source  = "192.168.1.0/24"
-    comment = "Read-only dashboard"
+    comment = "Dashboard and applications (LAN, and palladium for outside)"
   }
 }
 

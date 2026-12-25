@@ -64,8 +64,8 @@ Each apply follows a reviewed plan.
    the packages, builds the runner, the worker image and the browser image on the VM from `neon_runner_commit`, and
    leaves the services stopped (`neon_runner_start: false`). In `sim` and `hybrid`, it also creates the simulated
    repository from the runner's synthetic seed and pins `policySha` to its seed commit. The browser image (Chromium,
-   about 860 MB in each of two stores) is rebuilt only when `Containerfile.browser` changes; the former one is then to
-   remove by hand.
+   about 860 MB in each of two stores) is rebuilt only when `Containerfile.browser` changes; the older ones leave with the
+   releases that used them. The play for palladium must have run before: the VM reads its client certificate there.
 5. Guest agent: the role installed `qemu-guest-agent`. Set `agent.enabled = true` in `terraform/neon-vm.tf`, plan and
    apply (the VM reboots).
 
@@ -225,8 +225,10 @@ DNS, one wildcard certificate on each of the two hosts, one Caddy site on each.
 - **What an application gets.** One container `neon-app-<name>`: its code read-only, no network, no secret, 512 MB of
   memory, one CPU, 128 processes, `data` to write in (1 GB), and read-only the outside data its contract names. It answers on `/run/neon-apps/<name>/app.sock`, which
   Caddy reads through the `neon-dashboard` group.
-- **What its pages may do.** Caddy adds a policy that keeps them from loading or sending anything outside their own address: the
-  browser has the Internet, even if the application has not.
+- **What its pages may do.** Caddy adds a policy that keeps them from loading anything outside their own address, or sending it there in
+  the background: the browser has the Internet, even if the application has not. Two things stay possible. A page can lead the browser to
+  another address, with data in that address. An application can set a cookie for all of `flefevre.fr`, which the browser then sends to
+  the other services: only a domain of its own would prevent it. So keep private data out of an application nobody has read.
 - **A new version** is first started on empty data and visited like a person would. It replaces the version online only
   when these visits pass, and a version that does not start on the real data gives way to the former one, with the data
   as they were.

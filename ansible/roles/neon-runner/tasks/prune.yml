@@ -45,3 +45,26 @@
         executable: /bin/bash
       register: neon_runner_pruned
       changed_when: neon_runner_pruned.stdout | length > 0
+
+    # Tagged after their Containerfile, which several releases may share. One that still runs an application stays.
+    - name: Remove the old browser images
+      vars:
+        neon_runner_podman: >-
+          runuser -u {{ item.user }} -- env HOME={{ item.home }}
+          XDG_RUNTIME_DIR=/run/user/{{ ansible_facts.getent_passwd[item.user][1] }} podman
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          cd /opt/neon/src
+          kept=$(sha256sum {{ neon_runner_kept | map('regex_replace', '$', '/runner/Containerfile.browser') | join(' ') }} \
+            | cut -c1-12 | paste -sd'|')
+          cd /
+          {{ neon_runner_podman }} images --filter containers=false --format '{% raw %}{{.Repository}}:{{.Tag}}{% endraw %}' \
+            | awk -v kept=":($kept)\$" '/^localhost\/neon-browser:/ && $0 !~ kept' \
+            | xargs --no-run-if-empty {{ neon_runner_podman }} image rm
+        executable: /bin/bash
+      loop:
+        - {user: neon-worker, home: /var/lib/neon/worker}
+        - {user: neon-apps, home: /var/lib/neon/apps}
+      register: neon_runner_browser_pruned
+      changed_when: neon_runner_browser_pruned.stdout | length > 0

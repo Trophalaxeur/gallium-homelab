@@ -38,23 +38,30 @@
     version: "{{ neon_runner_commit }}"
     update: false
 
-- name: Copy the runner sources into a release directory
-  ansible.builtin.command:
-    argv:
-      - /usr/bin/cp
-      - -a
-      - "/opt/neon/src/{{ neon_runner_commit }}/runner"
-      - "/opt/neon/releases/{{ neon_runner_commit }}"
-    creates: "/opt/neon/releases/{{ neon_runner_commit }}/package.json"
+- name: Create the release directory
+  ansible.builtin.file:
+    path: "/opt/neon/releases/{{ neon_runner_commit }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
 
-# --ignore-scripts: no dependency needs an install script, and none runs as root.
+# The code of the npm packages never runs as root: a user that exists for the time of the build works in a private /tmp
+# and hands the result over as an archive, which root unpacks as its own. No dependency needs an install script.
 - name: Build the runner release
   ansible.builtin.shell:
     cmd: |
       set -euo pipefail
-      npm ci --ignore-scripts --no-audit --no-fund
-      npm run build
-      npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+      systemd-run --quiet --wait --pipe --collect --property=DynamicUser=yes \
+        --setenv=HOME=/tmp --setenv=PATH="$PATH" /bin/bash -euo pipefail -c '
+          cp -r /opt/neon/src/{{ neon_runner_commit }}/runner /tmp/release
+          cd /tmp/release
+          npm ci --ignore-scripts --no-audit --no-fund >&2
+          npm run build >&2
+          npm prune --omit=dev --ignore-scripts --no-audit --no-fund >&2
+          tar --create .' \
+        | tar --extract --no-same-owner --no-same-permissions
+      chmod --recursive u=rwX,go=rX .
       touch .neon-built
     chdir: "/opt/neon/releases/{{ neon_runner_commit }}"
     executable: /bin/bash
