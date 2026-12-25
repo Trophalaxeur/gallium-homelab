@@ -30,6 +30,14 @@
   no_log: true
   when: neon_runner_mode == 'live'
 
+# Allowed, since the other guards are in the code, but never in silence.
+- name: Say that no private word guards the web research
+  ansible.builtin.debug:
+    msg: "WARNING: neon_runner_research is on and vault_neon_private_words is empty or missing: a question may hold a name (docs/neon.md)."
+  when:
+    - neon_runner_research | length > 0
+    - vault_neon_private_words | default([]) | length == 0
+
 - name: Install base packages for the runner VM
   ansible.builtin.apt:
     name:

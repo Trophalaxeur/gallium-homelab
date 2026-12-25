@@ -324,6 +324,8 @@ less fresh. Empty, the default, nobody searches.
 vault_neon_private_words: [<first name>, <street>, <town>]
 ```
 
+  Without the list, the search still works and the playbook prints a warning.
+
 - **What comes back.** Facts with their page, shown on the issue, in the report and in the product. The searches of each run are in its journal:
   `neon trace show <run> --format json`, field `searches`.
 

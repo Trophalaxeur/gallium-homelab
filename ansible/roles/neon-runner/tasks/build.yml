@@ -52,7 +52,7 @@
   ansible.builtin.shell:
     cmd: |
       set -euo pipefail
-      systemd-run --quiet --wait --pipe --collect --property=DynamicUser=yes \
+      systemd-run --quiet --wait --pipe --collect --property=DynamicUser=yes --property=RuntimeMaxSec=600 \
         --setenv=HOME=/tmp --setenv=PATH="$PATH" /bin/bash -euo pipefail -c '
           cp -r /opt/neon/src/{{ neon_runner_commit }}/runner /tmp/release
           cd /tmp/release

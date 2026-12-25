@@ -46,7 +46,8 @@
       register: neon_runner_pruned
       changed_when: neon_runner_pruned.stdout | length > 0
 
-    # Tagged after their Containerfile, which several releases may share. One that still runs an application stays.
+    # Tagged after their Containerfile, which several releases may share and the oldest do not have. One that still runs an
+    # application stays.
     - name: Remove the old browser images
       vars:
         neon_runner_podman: >-
@@ -56,8 +57,9 @@
         cmd: |
           set -euo pipefail
           cd /opt/neon/src
-          kept=$(sha256sum {{ neon_runner_kept | map('regex_replace', '$', '/runner/Containerfile.browser') | join(' ') }} \
-            | cut -c1-12 | paste -sd'|')
+          kept=$(for file in {{ neon_runner_kept | map('regex_replace', '$', '/runner/Containerfile.browser') | join(' ') }}; do
+            if [ -f "$file" ]; then sha256sum "$file"; fi
+          done | cut -c1-12 | paste -sd'|')
           cd /
           {{ neon_runner_podman }} images --filter containers=false --format '{% raw %}{{.Repository}}:{{.Tag}}{% endraw %}' \
             | awk -v kept=":($kept)\$" '/^localhost\/neon-browser:/ && $0 !~ kept' \
