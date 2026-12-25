@@ -1,0 +1,30 @@
+{% set uid = ansible_facts.getent_passwd['neon-apps'][1] %}
+[Unit]
+Description=Neon test environment (applications of the projects)
+After=network-online.target neon-apps.socket user@{{ uid }}.service
+Wants=network-online.target
+Requires=neon-apps.socket user@{{ uid }}.service
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+OnFailure=neon-failure@%n.service
+
+[Service]
+Type=simple
+User=neon-apps
+Group=neon-apps
+WorkingDirectory=/opt/neon/runner
+Environment=HOME=/var/lib/neon/apps
+Environment=XDG_RUNTIME_DIR=/run/user/{{ uid }}
+ExecStart=/opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js apps --config /etc/neon/apps.json
+Restart=on-failure
+RestartMode=direct
+RestartSec=10s
+# DelegateSubgroup and the absence of mount sandboxing: see neon-worker.service.
+Delegate=yes
+DelegateSubgroup=main
+# The applications stop with the service, at once: most ignore SIGTERM. It starts them all again.
+KillMode=mixed
+
+# Started at boot, not at the first request: it brings the applications back.
+[Install]
+WantedBy=multi-user.target

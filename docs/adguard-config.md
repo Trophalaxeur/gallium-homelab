@@ -141,7 +141,9 @@ Rewrites allow AdGuard to resolve custom local hostnames without a full DNS serv
 | `proxmox.lan` / `proxmox.flefevre.fr` | `192.168.1.32` | Proxmox web UI |
 | `adguard.lan` / `adguard.flefevre.fr` | `192.168.1.53` | AdGuard Home web UI |
 | `thallium.lan` | `192.168.1.20` | Dev machine |
-| `neon.lan` / `neon.flefevre.fr` | `192.168.1.60` | Neon agents LXC (multica daemon + JeanMiPO — kanban on multica.ai) |
+| `neon.lan` | `192.168.1.60` | Neon agents LXC (multica daemon + JeanMiPO — kanban on multica.ai) |
+| `neon-vm.lan` | `192.168.1.69` | [Neon VM](neon.md), SSH |
+| `neon.flefevre.fr` / `*.neon.flefevre.fr` | `192.168.1.69` | Dashboard of Neon and its applications, direct on the LAN. Public DNS leads to palladium instead |
 | `palladium.lan` / `palladium.flefevre.fr` | `192.168.1.68` | Internet-facing gateway ([palladium.md](palladium.md)) |
 | `share.flefevre.fr` | `192.168.1.68` | Immich share links: the proxy runs on palladium, even from the LAN |
 | `hassium.flefevre.fr` | `192.168.1.66` | Home Assistant, direct on the LAN. Public DNS leads to palladium instead |

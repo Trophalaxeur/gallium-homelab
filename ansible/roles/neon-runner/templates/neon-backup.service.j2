@@ -1,0 +1,18 @@
+[Unit]
+Description=Neon state backup
+OnFailure=neon-failure@%n.service
+
+[Service]
+Type=oneshot
+User=neon-control
+Group=neon-control
+UMask=0077
+WorkingDirectory=/opt/neon/runner
+Environment=HOME=/var/lib/neon/control
+# Two days of hourly copies; the daily PBS backup of the VM keeps them longer.
+ExecStart=/opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js admin backup --config /etc/neon/config.json --out /var/lib/neon/control/backups --keep 48
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/neon/control

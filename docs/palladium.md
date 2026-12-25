@@ -1,6 +1,6 @@
 ---
 title: "palladium — the internet-facing gateway"
-description: "LXC 108, the only host the Livebox forwards to: Caddy requires a client certificate (mTLS) for Home Assistant and Immich, and serves Immich share links through immich-public-proxy."
+description: "LXC 108, the only host the Livebox forwards to: Caddy requires a client certificate (mTLS) for Home Assistant, Immich and Neon's applications, and serves Immich share links through immich-public-proxy."
 ---
 
 # palladium — the internet-facing gateway
@@ -24,21 +24,24 @@ decides by name:
 │                                                         │
 │  hassium ── client certificate? ── no ──→ refused       │
 │  photos ─── client certificate? ── no ──→ refused       │
+│  neon    ── client certificate? ── no ──→ refused       │
 │  share ──── none asked ──→ immich-public-proxy          │
-└─────┬─────────────────┬────────────────────┬────────────┘
-      │ yes             │ yes                │ shared albums,
-      ▼                 ▼                    ▼ read-only
- hassium (.66)     immich (.63)         immich (.63)
+└─────┬──────────────┬──────────────┬───────────────┬─────┘
+      │ yes          │ yes          │ yes           │ shared albums,
+      ▼              ▼              ▼               ▼ read-only
+ hassium (.66)  immich (.63)  neon VM (.69)    immich (.63)
 ```
 
 | Name | Goes to | Requires |
 |---|---|---|
 | `hassium.flefevre.fr` | hassium (`.66`), Home Assistant | a client certificate |
 | `photos.flefevre.fr` | immich (`.63`) | a client certificate |
+| `neon.flefevre.fr` | the neon VM (`.69`), dashboard of Neon | a client certificate |
+| `<application>.neon.flefevre.fr` | the neon VM (`.69`), [test environment](neon.md#test-environment) | a client certificate |
 | `share.flefevre.fr` | immich-public-proxy, on palladium | the share password |
 
 Without a valid client certificate, a scanner never sees a login page, so a
-flaw in Home Assistant or Immich is not reachable from the internet. Visitors
+flaw in Home Assistant, Immich or an application written by Neon is not reachable from the internet. Visitors
 only get the share links, served by
 [immich-public-proxy](https://github.com/alangrainger/immich-public-proxy):
 shared albums only, read-only, share password and expiry enforced, no API key.
@@ -82,6 +85,14 @@ hassium.flefevre.fr
 
 An excluded app on mobile data uses the operator's DNS, so it is the fourth row.
 
+**Neon differs at home**: its VM asks for the certificate itself, so a device needs one on the LAN too. From outside, palladium
+checks the device, then shows the VM a certificate of its own:
+
+```
+ at home ─→ AdGuard ──→ neon VM                     certificate of the device
+ away ────→ Livebox ──→ palladium ──→ neon VM       certificate of the device, then of palladium
+```
+
 ## Specs
 
 | Parameter | Value |
@@ -114,7 +125,7 @@ palladium that the device is allowed; they come from a private CA:
            device                        AND listed
 ```
 
-- **Server certificate**: one Let's Encrypt certificate for the three names,
+- **Server certificate**: one Let's Encrypt certificate for every name above (a wildcard for the applications),
   issued on the AdGuard LXC (acme.sh, DNS-01 through Online.net) and pushed over
   SSH by the `palladium-cert` role — the pattern of every other LXC. It is a
   separate certificate from the ones hassium and immich hold for their own
@@ -127,7 +138,10 @@ palladium that the device is allowed; they come from a private CA:
   `files/client-certs/<device>.pem` per allowed device. Caddy accepts a client
   certificate only if it is signed by the CA **and** listed there, which is
   what makes revocation a file deletion.
-- **Upstreams**: palladium reaches hassium and immich by IP, with the SNI and
+- **palladium's own certificate**: `/etc/caddy/mtls/gateway.pem`, shown to the neon VM only. The role makes it on palladium, and its
+  key never leaves; `neon-runner.yml` reads the public half and trusts it on the VM. palladium itself does not accept it: it opens nothing
+  from outside. After a rebuild of palladium, run `neon-runner.yml` again.
+- **Upstreams**: palladium reaches hassium, immich and the neon VM by IP, with the SNI and
   Host of the real name, so their own certificates still verify. The LXCs
   resolve through the Livebox, which knows only the public records — a lookup
   by name would loop back to palladium, which refuses it without a certificate.
@@ -138,12 +152,12 @@ palladium that the device is allowed; they come from a private CA:
   Otherwise Home Assistant sees every remote request as coming from palladium,
   and five failed logins from anywhere ban the gateway — that is, every remote
   client.
-- **Public DNS**: `hassium`, `photos` and `share` are A records at Online.net
+- **Public DNS**: `hassium`, `photos`, `share`, `neon` and `*.neon` are A records at Online.net
   to the line's **fixed** IPv4 (free Orange Pro option, activated 2026-10-29),
   so there is no DynDNS client or third party to depend on. A CAA record per
   name (step 7) can restrict certificates to this acme.sh account, over DNS-01.
   If the fixed IP is ever lost, the fallback is the Orange Pro DynDNS name
-  (*Réseau → DynDNS* on the Livebox): the three names become CNAMEs to it, and
+  (*Réseau → DynDNS* on the Livebox): these names become CNAMEs to it, and
   give up CAA, which a CNAME cannot carry.
 
 ## One-time setup
@@ -197,11 +211,11 @@ the switch-over.
    ```
 
 7. **Online.net DNS**:
-   - `photos`, `hassium`, `share`: A records to that address, TTL 3600 (300
+   - `photos`, `hassium`, `share`, `neon`, `*.neon`: A records to that address, TTL 3600 (300
      while an address change is coming).
    - **Activate the zone version** once edited: Online.net publishes nothing
      until then. Check with `dig +short hassium.flefevre.fr @ns0.online.net`.
-   - On each of the three names, if the zone editor offers the CAA type:
+   - On each of these names but the wildcard, which follows `neon`, if the zone editor offers the CAA type:
 
      ```
      0 issue "letsencrypt.org; validationmethods=dns-01; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/3299932925"
@@ -235,7 +249,7 @@ the switch-over.
   `curl -sv https://hassium.flefevre.fr` fails with `alert certificate
   required`, same for `photos`.
 - On 4G, **with** the certificate: the Home Assistant and Immich apps work,
-  including the Immich background backup.
+  including the Immich background backup, and an application of Neon opens in the browser.
 - A share link opened in a private window asks for the share password and shows
   only that album.
 - At home, NordVPN off: everything loads directly, palladium not involved.
@@ -249,6 +263,8 @@ Last remote run: 2026-10-30, on the Pixel over 5G.
 ## Devices
 
 Allowed today: `pixel-8` (Android phone) and `thallium` (Firefox).
+
+A device allowed here opens all of them: Home Assistant, Immich, Neon's dashboard and its applications.
 
 ### Add a device
 
@@ -276,6 +292,7 @@ Allowed today: `pixel-8` (Android phone) and `thallium` (Firefox).
 
    ```bash
    ansible-playbook playbook.yml --limit palladium
+   ansible-playbook neon-runner.yml --limit neon_vm   # the neon VM, which checks devices itself
    ```
 
 5. **Install** `~/.local/share/gallium-mtls/<device>.p12` on the device (next
@@ -329,6 +346,8 @@ Allowed today: `pixel-8` (Android phone) and `thallium` (Firefox).
 - **Revoke** (lost phone, retired laptop): delete
   `ansible/roles/palladium/files/client-certs/<device>.pem`, commit, re-run
   `--limit palladium`. The certificate is refused from the next connection on.
+  The neon VM keeps its own copy of the list, for devices at home: re-run `neon-runner.yml` too
+  ([neon.md](neon.md)).
 - **Renew**: device certificates last 2 years
   (`openssl x509 -in <pem> -noout -enddate`); the first ones expire on
   2028-10-28. Follow [Add a device](#add-a-device) with the same name: the new
@@ -345,7 +364,7 @@ Allowed today: `pixel-8` (Android phone) and `thallium` (Firefox).
   the record existed. That lasts up to an hour (SOA minimum TTL, 3600 s), and
   airplane mode does not clear it.
 - **Remote access down, LAN fine**: compare the line's address with the DNS.
-  They must match; if not, update the three A records (step 7).
+  They must match; if not, update the A records (step 7).
 
   ```bash
   dig +short myip.opendns.com @resolver1.opendns.com   # NordVPN disconnected
@@ -373,7 +392,10 @@ Allowed today: `pixel-8` (Android phone) and `thallium` (Firefox).
     --key ~/.local/share/gallium-mtls/<device>.key https://hassium.flefevre.fr -o /dev/null
   ```
 - **HTTP 502**: the upstream LXC or its Caddy is down — palladium itself is
-  fine.
+  fine. On a name of Neon only: "No application answers here" means the application is not online; without that text, the VM does
+  not know palladium's certificate, run `neon-runner.yml`.
+- **acme.sh says `Domain key exists`** after a name was added: the current key has another length than the role asks for. A renewal
+  changes it safely, then run the play again: `/root/.acme.sh/acme.sh --renew --ecc --force -d share.flefevre.fr` on adguard.
 - **acme.sh fails with `CAA record ... prevents issuance`** (hassium, photos or
   share): the CAA records pin adguard's Let's Encrypt account. A rebuilt
   adguard registers a new one — put its `ACCOUNT_URL` (step 7) in the three

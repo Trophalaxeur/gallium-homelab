@@ -4,6 +4,10 @@ proxmox_ip: "192.168.1.32"
 adguard_ip: "192.168.1.53"
 thallium_ip: "192.168.1.20"
 neon_ip: "192.168.1.60"
+neon_vm_ip: "192.168.1.69"
+# Neon's read-only dashboard, and its applications below that name: AdGuard
+# rewrite → .69, palladium from outside, client certificate required.
+neon_dashboard_domain: "neon.flefevre.fr"
 pbs_ip: "192.168.1.62"
 immich_ip: "192.168.1.63"
 printer_ip: "192.168.1.29"       # Brother printer, DHCP-reserved on Livebox (MAC 48:45:E6:53:DE:D9)
@@ -190,7 +194,8 @@ cozytouch_commit: "63db34bd4cbb86c79a45c7078d3e3fa309a62825"
 
 # --- palladium (internet-facing gateway) ---
 # LXC 108, the ONLY host the Livebox forwards to (443). Caddy requires a client
-# certificate (mTLS) for homeassistant_domain and immich_domain, and serves
+# certificate (mTLS) for homeassistant_domain, immich_domain and
+# neon_dashboard_domain, and serves
 # share links through immich-public-proxy without one — docs/palladium.md.
 palladium_ip: "192.168.1.68"
 # Share links Immich hands out (Administration → External domain). Served by

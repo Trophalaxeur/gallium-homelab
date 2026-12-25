@@ -233,10 +233,11 @@
   vars:
     pbs_storage_name: "pbs"
     pbs_backup_job_id: "pbs-daily-lxc-sys"
-    pbs_backup_comment: "PBS daily backup - adguard/neon/immich/backup/uptime/hassium (ansible-managed)"
+    pbs_backup_comment: "PBS daily backup - adguard/neon/immich/backup/uptime/hassium/neon-vm (ansible-managed)"
     # adguard, neon, immich, backup, uptime, hassium — rootfs only
-    # (photos/HDD bind-mounts excluded, cf. Étape 3/3-bis).
-    pbs_backup_vmids: "100,101,104,105,106,107"
+    # (photos/HDD bind-mounts excluded, cf. Étape 3/3-bis) — and the neon VM
+    # (whole disk, including the Codex/Claude sessions of the worker).
+    pbs_backup_vmids: "100,101,104,105,106,107,109"
 
   pre_tasks:
     - name: Accept host key

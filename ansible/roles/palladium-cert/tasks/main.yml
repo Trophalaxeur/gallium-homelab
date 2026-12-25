@@ -1,7 +1,7 @@
 ---
 # Issues ONE Let's Encrypt cert covering every name palladium serves
-# ({{ immich_share_domain }}, {{ homeassistant_domain }}, {{ immich_domain }})
-# ON THE ADGUARD LXC and pushes it to palladium over SSH via acme.sh's ssh
+# ({{ immich_share_domain }}, {{ homeassistant_domain }}, {{ immich_domain }},
+# {{ neon_dashboard_domain }} and every name below it) ON THE ADGUARD LXC and pushes it to palladium over SSH via acme.sh's ssh
 # deploy-hook. Same rationale as the other *-cert roles: the Online.net DNS API
 # key (controls the whole flefevre.fr zone) stays on a single host.
 #
@@ -18,18 +18,20 @@
 # stays on this host, never in vault.
 
 # Same issuance recipe as the other roles, multi-SAN. rc=2 = "not yet due for
-# renewal" → success. `creates:` makes this a first-issue-only task: adding a
-# name later needs a manual `--issue ... --force` with the full -d list.
+# renewal" → success, which is what acme.sh answers while the names are the same:
+# adding one here issues a new certificate at the next run.
 - name: Issue certificate for palladium's names
   ansible.builtin.command: >
     /root/.acme.sh/acme.sh --issue
     -d {{ immich_share_domain }}
     -d {{ homeassistant_domain }}
     -d {{ immich_domain }}
+    -d {{ neon_dashboard_domain }}
+    -d *.{{ neon_dashboard_domain }}
     --dns dns_online
     --server letsencrypt
     --accountemail {{ acme_email }}
-    --keylength ec-256
+    --keylength ec-384
   environment:
     HOME: /root
     ONLINE_API_KEY: "{{ online_api_key }}"
@@ -37,8 +39,6 @@
   failed_when: acme_issue_palladium.rc not in [0, 2]
   changed_when: acme_issue_palladium.changed and acme_issue_palladium.rc == 0
   no_log: true
-  args:
-    creates: /root/.acme.sh/{{ immich_share_domain }}_ecc/{{ immich_share_domain }}.cer
 
 # Same host-key refresh as uptime-cert: a rebuilt palladium comes back with a
 # fresh host key, which accept-new would refuse — silently, from acme.sh --cron.

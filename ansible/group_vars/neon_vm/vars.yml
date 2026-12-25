@@ -1,0 +1,27 @@
+---
+# Runner settings for the neon VM (roles/neon-runner/defaults/main.yml lists them all).
+# M4: the real recette repository Trophalaxeur/neon-test-apps, through the GitHub App neon-trophalaxeur.
+neon_runner_mode: live
+neon_runner_start: true
+# false = Neon only reads GitHub. Writes allowed since 2026-12-23.
+neon_runner_publish: true
+# Neon approves, answers, merges and moves main by itself; critical matters wait for the maintainer (since 2026-12-24).
+neon_runner_autonomy: autonomous
+# Facts are looked up on the web, on the sites themselves (since 2026-12-25). The questions leave the house.
+neon_runner_research: live
+neon_runner_app_id: 6351169
+neon_runner_installation_id: 196254203
+neon_runner_project_owner: Trophalaxeur
+neon_runner_project_name: neon-test-apps
+neon_runner_project_id: 1507614237
+# Seed commit of the repository: it holds the approved .neon/config.json.
+neon_runner_policy_sha: "1a9cc47bfb78f196b192da4c4f8493adf1301629"
+# Trophalaxeur
+neon_runner_actor_ids: [6755684]
+neon_runner_write_paths: [src/, test/, docs/]
+neon_runner_issue_numbers: []
+# Any issue can steer a lot; this only names the first one, started before that.
+neon_runner_steering_issues:
+  - { number: 1, lot: lot-pilote }
+# neon-agents commit the runner and the worker image are built from.
+neon_runner_commit: "20055491fff8caff3cd47160f8e4ec5da7c0f4c1"

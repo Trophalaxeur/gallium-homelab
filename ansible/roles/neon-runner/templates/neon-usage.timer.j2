@@ -1,0 +1,10 @@
+[Unit]
+Description=Mail what Neon used the day before
+
+[Timer]
+OnCalendar=*-*-* 07:00:00 {{ neon_runner_timezone }}
+# The VM may be off at that time.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

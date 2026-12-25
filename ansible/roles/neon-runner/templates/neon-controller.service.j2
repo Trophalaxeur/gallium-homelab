@@ -1,0 +1,33 @@
+[Unit]
+Description=Neon controller
+After=network-online.target neon-worker.socket neon-apps.socket
+Wants=network-online.target
+Requires=neon-worker.socket neon-apps.socket
+# Five failures in ten minutes leave the unit failed: neon-failure@ pushes Kuma down and mails.
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+OnFailure=neon-failure@%n.service
+
+[Service]
+Type=simple
+User=neon-control
+Group=neon-control
+SupplementaryGroups=neon-spool
+UMask=0007
+WorkingDirectory=/opt/neon/runner
+Environment=HOME=/var/lib/neon/control
+# The times told in a report.
+Environment=TZ={{ neon_runner_timezone }}
+ExecStart=/usr/bin/flock --nonblock --no-fork /var/lib/neon/control/controller.lock /opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js control --config /etc/neon/config.json
+Restart=on-failure
+# Restarts do not count as failures: OnFailure= alerts once, when they are exhausted.
+RestartMode=direct
+RestartSec=10s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/neon/control /var/lib/neon/spool /var/lib/neon/apps-spool -{{ neon_runner_sim_path }}
+
+[Install]
+WantedBy=multi-user.target

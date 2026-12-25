@@ -269,18 +269,13 @@ Prerequisites, once:
 **Moving the token around.** Copy it from Home Assistant straight into the vault
 editor. Never park it in an editor buffer where an AI coding extension is
 active: selections and open files are sent to the model as context. This
-happened once, and the token had to be rotated. To edit the vault in VS Code,
-use a dedicated profile with no extensions and no local history:
-
-```bash
-# Profile "vault": no extensions,
-# "workbench.localHistory.enabled": false, "files.hotExit": "off"
-alias vault-edit='EDITOR="code --wait --new-window --profile vault" ansible-vault edit'
-```
-
-`--wait` is required: without it, `ansible-vault` re-encrypts the file before
-you have edited it. A default VS Code profile would keep a plaintext copy in
-*Local History*.
+happened once, and the token had to be rotated. `ansible-vault edit`, run from
+`ansible/`, opens the vault in an isolated VS Code window (`scripts/vault-editor.sh`,
+set in `ansible.cfg`): no extensions, no AI features, no local history, and a
+profile kept in RAM that is deleted on exit. Save, then close the window: the
+vault is encrypted again at that point. The infra vault opens the same way from
+`ansible/`:
+`ansible-vault edit --vault-id infra@../scripts/vault-pass-client.sh ../secrets/infra.vault.yml`.
 
 Registering the client on thallium, after the deploy:
 

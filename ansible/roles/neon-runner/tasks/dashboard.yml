@@ -1,0 +1,155 @@
+---
+# Serves /var/lib/neon/dashboard and the applications over HTTPS, client
+# certificate required, on the LAN and through palladium (docs/neon.md). Same pattern as uptime and palladium: the server
+# certificate is issued on adguard (neon-cert role) and pushed here to the
+# certdeploy user; the client CA and the allowed devices are palladium's, so
+# one device list rules both (revoking = delete its .pem, rerun both plays).
+
+- name: Require the client CA and at least one device certificate
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.fileglob', neon_runner_mtls_files ~ '/client-ca.pem') | length > 0
+      - query('ansible.builtin.fileglob', neon_runner_mtls_files ~ '/client-certs/*.pem') | length > 0
+    fail_msg: >-
+      {{ neon_runner_mtls_files }}/client-ca.pem or client-certs/*.pem is missing
+      (scripts/mtls-client-cert.sh, docs/palladium.md): Caddy would refuse every client.
+    quiet: true
+
+- name: Create /etc/apt/keyrings
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+# Debian's caddy predates `trust_pool` and the leaf verifier: the upstream
+# repository, as on the other hosts.
+- name: Add Caddy signing key
+  ansible.builtin.get_url:
+    url: https://dl.cloudsmith.io/public/caddy/stable/gpg.key
+    dest: /etc/apt/keyrings/caddy-stable.asc
+    mode: "0644"
+    force: false
+
+- name: Add Caddy APT repo
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/caddy-stable.list
+    content: |
+      deb [signed-by=/etc/apt/keyrings/caddy-stable.asc] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main
+    mode: "0644"
+
+# The package creates the caddy user and group used below.
+- name: Install Caddy
+  ansible.builtin.apt:
+    name: caddy
+    state: present
+    update_cache: true
+
+# Read access to the dashboard and nothing else of Neon's: not neon-control,
+# whose group also reads /etc/msmtprc and the runner config. A running Caddy
+# gets the new group at its next restart, which the certificate push does.
+- name: Let Caddy read the dashboard
+  ansible.builtin.user:
+    name: caddy
+    groups: neon-dashboard
+    append: true
+
+- name: Create certdeploy user (target of the acme.sh ssh deploy-hook)
+  ansible.builtin.user:
+    name: certdeploy
+    system: true
+    shell: /bin/bash
+    group: caddy
+    create_home: true
+    state: present
+
+- name: Create Caddy cert directory
+  ansible.builtin.file:
+    path: /etc/caddy/cert
+    state: directory
+    owner: certdeploy
+    group: caddy
+    mode: "0750"
+
+# Public half of the keypair generated on adguard (first play of neon-runner.yml).
+# Skipped when adguard is not in scope.
+- name: Authorize the deploy key for certdeploy (source-restricted)
+  ansible.posix.authorized_key:
+    user: certdeploy
+    state: present
+    key: "{{ hostvars[groups['adguard'][0]]['neon_cert_deploy_pubkey'] }}"
+    key_options: 'from="{{ adguard_ip }}",no-pty,no-agent-forwarding,no-X11-forwarding,no-port-forwarding'
+    exclusive: true
+  when: hostvars[groups['adguard'][0]]['neon_cert_deploy_pubkey'] is defined
+
+- name: Grant certdeploy a one-command sudoers rule (restart Caddy only)
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/certdeploy
+    content: |
+      certdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart caddy
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: Create the mTLS directory
+  ansible.builtin.file:
+    path: /etc/caddy/mtls
+    state: directory
+    owner: root
+    group: caddy
+    mode: "0750"
+
+- name: Deploy the client CA certificate
+  ansible.builtin.copy:
+    src: "{{ neon_runner_mtls_files }}/client-ca.pem"
+    dest: /etc/caddy/mtls/client-ca.pem
+    owner: root
+    group: caddy
+    mode: "0640"
+  notify: Reload caddy
+
+- name: Deploy the allowed device certificates
+  ansible.builtin.copy:
+    content: |
+      {% for cert in query('ansible.builtin.fileglob', neon_runner_mtls_files ~ '/client-certs/*.pem') | sort %}
+      {{ lookup('ansible.builtin.file', cert) }}
+      {% endfor %}
+    dest: /etc/caddy/mtls/client-certs.pem
+    owner: root
+    group: caddy
+    mode: "0640"
+  notify: Reload caddy
+
+# From outside, palladium checks the device, then shows this certificate of its
+# own (palladium role). Read there at each run, even with `--limit neon_vm`.
+- name: Read palladium's own client certificate
+  ansible.builtin.slurp:
+    src: /etc/caddy/mtls/gateway.pem
+  delegate_to: "{{ groups['palladium'][0] }}"
+  register: neon_runner_gateway_cert
+
+- name: Accept palladium
+  ansible.builtin.copy:
+    content: "{{ neon_runner_gateway_cert.content | b64decode }}"
+    dest: /etc/caddy/mtls/gateway.pem
+    owner: root
+    group: caddy
+    mode: "0640"
+  notify: Reload caddy
+
+# `adapt` parses the Caddyfile without loading the certificates, absent until
+# the first push.
+- name: Deploy Caddyfile
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    owner: root
+    group: caddy
+    mode: "0640"
+    validate: caddy adapt --adapter caddyfile --config %s
+  notify: Reload caddy
+
+# Enabled for boot, not started: the package runs its stock config until the
+# neon-cert push lands the certificate and restarts Caddy.
+- name: Enable Caddy service
+  ansible.builtin.systemd_service:
+    name: caddy
+    enabled: true
