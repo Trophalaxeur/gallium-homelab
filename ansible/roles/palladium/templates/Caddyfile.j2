@@ -1,9 +1,10 @@
 # Managed by Ansible (palladium role) — do not edit on the host.
 #
-# The only host the Livebox forwards to (443). One cert covers the three names
+# The only host the Livebox forwards to (443). One cert covers every name
 # (palladium-cert role, issued on adguard and pushed over SSH).
 #
-# - {{ homeassistant_domain }} and {{ immich_domain }} require a client
+# - {{ homeassistant_domain }}, {{ immich_domain }} and
+#   {{ neon_dashboard_domain }} (with every name below it) require a client
 #   certificate signed by the client CA AND listed in client-certs.pem: no
 #   certificate, or a removed one, and the TLS handshake fails before any HTTP.
 #   Revoking a device = deleting its .pem from roles/palladium/files and
@@ -50,6 +51,24 @@
         header_up Host {host}
         transport http {
             tls_server_name {{ immich_domain }}
+        }
+    }
+}
+
+# Neon's dashboard and the applications of its test environment. Unlike the
+# others, the VM checks a client certificate itself: palladium shows its own.
+# The VM refuses a request whose name is not the one of its connection (421), so
+# a connection must never serve two names: hence no reuse, and no HTTP/2, which
+# would share one between simultaneous requests (measured, 1 refusal in 60).
+{{ neon_dashboard_domain }}, *.{{ neon_dashboard_domain }} {
+    import client_cert
+    reverse_proxy https://{{ neon_vm_ip }} {
+        header_up Host {host}
+        transport http {
+            tls_server_name {host}
+            tls_client_auth {{ palladium_mtls_dir }}/gateway.pem {{ palladium_mtls_dir }}/gateway.key
+            keepalive off
+            versions 1.1
         }
     }
 }

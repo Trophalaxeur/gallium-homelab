@@ -1,6 +1,6 @@
 ---
-# Serves /var/lib/neon/dashboard over HTTPS on the LAN, client certificate
-# required (docs/neon.md). Same pattern as uptime and palladium: the server
+# Serves /var/lib/neon/dashboard and the applications over HTTPS, client
+# certificate required, on the LAN and through palladium (docs/neon.md). Same pattern as uptime and palladium: the server
 # certificate is issued on adguard (neon-cert role) and pushed here to the
 # certdeploy user; the client CA and the allowed devices are palladium's, so
 # one device list rules both (revoking = delete its .pem, rerun both plays).
@@ -113,6 +113,23 @@
       {{ lookup('ansible.builtin.file', cert) }}
       {% endfor %}
     dest: /etc/caddy/mtls/client-certs.pem
+    owner: root
+    group: caddy
+    mode: "0640"
+  notify: Reload caddy
+
+# From outside, palladium checks the device, then shows this certificate of its
+# own (palladium role). Read there at each run, even with `--limit neon_vm`.
+- name: Read palladium's own client certificate
+  ansible.builtin.slurp:
+    src: /etc/caddy/mtls/gateway.pem
+  delegate_to: "{{ groups['palladium'][0] }}"
+  register: neon_runner_gateway_cert
+
+- name: Accept palladium
+  ansible.builtin.copy:
+    content: "{{ neon_runner_gateway_cert.content | b64decode }}"
+    dest: /etc/caddy/mtls/gateway.pem
     owner: root
     group: caddy
     mode: "0640"

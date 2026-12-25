@@ -1,17 +1,20 @@
 # Managed by Ansible (neon-runner role) — do not edit on the host.
 #
-# LAN only (Proxmox firewall on the VM NIC). A client certificate signed by the
-# homelab client CA and listed in client-certs.pem is required: no certificate,
-# or a removed one, and the TLS handshake fails before any HTTP. Server
+# Reached from the LAN only (Proxmox firewall on the VM NIC); from outside,
+# through palladium. A client certificate signed by the homelab client CA and
+# listed in client-certs.pem is required, or palladium's own (gateway.pem), which
+# has checked the device: no certificate, or a removed one, and the TLS
+# handshake fails before any HTTP. Server
 # certificate issued on adguard and pushed here (neon-cert role), for the
 # dashboard and every name below it.
 (devices) {
     tls /etc/caddy/cert/cert.pem /etc/caddy/cert/key.pem {
         client_auth {
             mode require_and_verify
-            trust_pool file /etc/caddy/mtls/client-ca.pem
+            trust_pool file /etc/caddy/mtls/client-ca.pem /etc/caddy/mtls/gateway.pem
             verifier leaf {
                 file /etc/caddy/mtls/client-certs.pem
+                file /etc/caddy/mtls/gateway.pem
             }
         }
     }

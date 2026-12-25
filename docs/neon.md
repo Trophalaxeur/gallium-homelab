@@ -193,8 +193,8 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
   agent, what they would cost through the API (nothing is billed, the subscription is a flat price), share of the Codex quota split between
   Neon and the rest of the account, the last seven days. It replaces the mail of the old `neon` LXC, which only counted Multica.
 - **Dashboard.** `neon-dashboard.timer` regenerates `/var/lib/neon/dashboard` every minute (index, one page per
-  request that is over, one per run, hypothesis register, refusals). Caddy serves it read-only at `https://neon-vm.flefevre.fr` (LAN only,
-  `neon-vm.flefevre.fr` until LXC 101 is retired) and requires a client certificate: the client CA and the device
+  request that is over, one per run, hypothesis register, refusals). Caddy serves it read-only at `https://neon-vm.flefevre.fr`
+  (until LXC 101 is retired), on the LAN and [through palladium](palladium.md) from outside, and requires a client certificate: the client CA and the device
   list are palladium's (`roles/palladium/files`, [palladium.md](palladium.md#add-a-device)), so a device that reaches
   Home Assistant from outside also reads the dashboard, and revoking it there then re-running `neon-runner.yml`
   revokes it here. The server certificate is issued on adguard (`neon-cert` role, acme.sh DNS-01) and pushed to the
@@ -215,9 +215,9 @@ agents, the checks and the application then find them read-only, still without a
 ## Test environment
 
 A project whose `.neon/config.json` has an `app` block (`start`, `port`, and `data` if it stores anything) gets its application
-online at `https://<repository name>.neon-vm.flefevre.fr` each time a request is done. LAN only, same client
-certificates as the dashboard. A new project needs no change here: one wildcard name in AdGuard, one wildcard
-certificate, one Caddy site.
+online at `https://<repository name>.neon-vm.flefevre.fr` each time a request is done. Same client
+certificates as the dashboard, at home and from outside, where palladium checks the device first. A new project needs no change here: one wildcard name in AdGuard and one in the public
+DNS, one wildcard certificate on each of the two hosts, one Caddy site on each.
 
 - **Who runs it.** `neon-apps.service`, under its own user `neon-apps`: the applications stay away from the provider
   sessions, which `neon-worker` holds. The controller hands it an archive of the exact commit through
