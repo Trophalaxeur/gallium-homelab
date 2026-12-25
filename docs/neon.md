@@ -190,7 +190,8 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
 - **Unit failures.** Five controller failures in ten minutes, or a worker failure, start `neon-failure@<unit>`, which
   pushes `down` and mails.
 - **Usage mail.** `neon-usage.timer` mails every day at 07:00 (Paris) what the agents used the day before: tokens by request and by
-  agent, share of the Codex quota, the last seven days. It replaces the mail of the old `neon` LXC, which only counted Multica.
+  agent, what they would cost through the API (nothing is billed, the subscription is a flat price), share of the Codex quota split between
+  Neon and the rest of the account, the last seven days. It replaces the mail of the old `neon` LXC, which only counted Multica.
 - **Dashboard.** `neon-dashboard.timer` regenerates `/var/lib/neon/dashboard` every minute (index, one page per
   request that is over, one per run, hypothesis register, refusals). Caddy serves it read-only at `https://neon-vm.flefevre.fr` (LAN only,
   `neon-vm.flefevre.fr` until LXC 101 is retired) and requires a client certificate: the client CA and the device
