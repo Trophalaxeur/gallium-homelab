@@ -24,4 +24,4 @@ neon_runner_issue_numbers: []
 neon_runner_steering_issues:
   - { number: 1, lot: lot-pilote }
 # neon-agents commit the runner and the worker image are built from.
-neon_runner_commit: "cfc57b63dfccaff3add26112a364f236cf5a0e04"
+neon_runner_commit: "20055491fff8caff3cd47160f8e4ec5da7c0f4c1"
