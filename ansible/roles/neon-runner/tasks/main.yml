@@ -157,6 +157,10 @@
     # hands the group to every file the timer writes, so Caddy reads them all.
     - {path: /var/lib/neon/dashboard, owner: neon-control, group: neon-dashboard, mode: "2750"}
     - {path: /var/lib/neon/dashboard/runs, owner: neon-control, group: neon-dashboard, mode: "2750"}
+    # Data from outside a project that it may ask to read, one directory each, mounted read-only in the
+    # containers of neon-worker and neon-apps, whose own users they are not: hence readable by all.
+    - {path: /var/lib/neon/sources, owner: root, group: root, mode: "0755"}
+    - {path: /var/lib/neon/sources/neon-journal, owner: neon-control, group: neon-control, mode: "0755"}
   when: not ansible_check_mode or item.owner == 'root'
 
 # Codex keeps its ChatGPT login in CODEX_HOME/auth.json: there is no keyring in

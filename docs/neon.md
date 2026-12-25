@@ -199,6 +199,17 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
   revokes it here. The server certificate is issued on adguard (`neon-cert` role, acme.sh DNS-01) and pushed to the
   VM's `certdeploy` user, which may only restart Caddy; that is why `neon-runner.yml` also runs on adguard
   (`--limit neon_vm` skips it). Caddy reads the files through the `neon-dashboard` group, not `neon-control`.
+- **Journal export.** The same unit writes the journal as JSON files to `/var/lib/neon/sources/neon-journal`: the sessions, what
+  each agent received, from whom, and what it produced, redacted like the rest. It is the outside data `neon-journal`, which a
+  request may ask for: the containers of that project read it, and only read it. Every user of the VM can read that directory.
+  The text each agent received is kept in `/var/lib/neon/control/prompts`.
+
+## Packages
+
+A project whose contract says `"packages": "npm"` may use packages of the npm registry; those Neon creates can. The worker installs them in a
+container of its own, with a network and no provider session, without install scripts, from versions at least a week old. The
+agents, the checks and the application then find them read-only, still without a network. The worker keeps the last twelve sets in
+`/var/lib/neon/worker`; each application online keeps its own beside its code. The LAN stays closed to these containers, like to all the others.
 
 ## Test environment
 
@@ -211,8 +222,10 @@ certificate, one Caddy site.
   sessions, which `neon-worker` holds. The controller hands it an archive of the exact commit through
   `/var/lib/neon/apps-spool` and a private socket, `/run/neon/apps.sock`.
 - **What an application gets.** One container `neon-app-<name>`: its code read-only, no network, no secret, 512 MB of
-  memory, one CPU, 128 processes, and `data` to write in (1 GB). It answers on `/run/neon-apps/<name>/app.sock`, which
+  memory, one CPU, 128 processes, `data` to write in (1 GB), and read-only the outside data its contract names. It answers on `/run/neon-apps/<name>/app.sock`, which
   Caddy reads through the `neon-dashboard` group.
+- **What its pages may do.** Caddy adds a policy that keeps them from loading or sending anything outside their own address: the
+  browser has the Internet, even if the application has not.
 - **A new version** is first started on empty data and visited like a person would. It replaces the version online only
   when these visits pass, and a version that does not start on the real data gives way to the former one, with the data
   as they were.
@@ -295,7 +308,7 @@ neon admin note --reason "Freed the disk and restarted the worker" [--repo <name
 
 `neon-backup.timer` copies the state every hour to `/var/lib/neon/control/backups` (one checked file each, 48 kept); a
 failure alerts like any other unit. The daily PBS backup of the VM holds these copies too, and the pictures of the reports
-(`/var/lib/neon/control/pictures`), which the hourly copy leaves out. To go back to one:
+(`/var/lib/neon/control/pictures`) and the text the agents received (`prompts`), which the hourly copy leaves out. To go back to one:
 
 ```bash
 sudo systemctl stop neon-controller.service

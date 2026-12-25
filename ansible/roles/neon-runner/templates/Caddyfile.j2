@@ -34,8 +34,16 @@
 
 # Neon's test environment: the application of each project, which listens on a
 # socket named after it (neon-apps.service). A new one needs no change here.
+# An application has no network, but the browser that shows it has one: the policy
+# keeps its pages from loading or sending anything elsewhere. An application may
+# add a stricter one, both then apply.
 *.{{ neon_dashboard_domain }} {
     import devices
+    header {
+        Content-Security-Policy "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        X-Content-Type-Options nosniff
+        Referrer-Policy same-origin
+    }
     reverse_proxy unix//run/neon-apps/{labels.{{ neon_dashboard_domain.split('.') | length }}}/app.sock
     handle_errors {
         respond "No application answers here." {err.status_code}

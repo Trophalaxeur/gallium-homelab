@@ -30,6 +30,10 @@
     'spoolPath': '/var/lib/neon/apps-spool',
     'domain': neon_dashboard_domain
   },
+  'sources': [{
+    'name': 'neon-journal',
+    'description': 'What Neon itself did, session by session: the requests, who worked on them, the text each agent received, what it was given by whom, what it produced, the questions, the choices and the events. JSON files, refreshed every minute.'
+  }],
   'pollMs': neon_runner_poll_ms | int,
   'projects': [shared | combine({
     'owner': neon_runner_project_owner,

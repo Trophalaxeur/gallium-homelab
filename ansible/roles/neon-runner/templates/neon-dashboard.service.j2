@@ -1,5 +1,5 @@
 [Unit]
-Description=Neon read-only dashboard generation
+Description=Neon read-only dashboard and journal export
 After=neon-controller.service
 
 [Service]
@@ -12,9 +12,11 @@ Environment=HOME=/var/lib/neon/control
 # The times told in a report.
 Environment=TZ={{ neon_runner_timezone }}
 ExecStart=/opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js trace site --config /etc/neon/config.json --out /var/lib/neon/dashboard
+# The same journal as files, for the projects that ask for it (`sources` in config.json).
+ExecStart=/opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js trace export --config /etc/neon/config.json --out /var/lib/neon/sources/neon-journal
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
 ProtectSystem=strict
 # The state is opened read-only; SQLite still needs the WAL index next to it.
-ReadWritePaths=/var/lib/neon/dashboard /var/lib/neon/control
+ReadWritePaths=/var/lib/neon/dashboard /var/lib/neon/sources/neon-journal /var/lib/neon/control
