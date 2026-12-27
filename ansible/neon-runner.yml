@@ -46,10 +46,11 @@
   gather_facts: false   # gather AFTER known_hosts, as in playbook.yml
 
   pre_tasks:
-    - name: Accept host key
+    # Not what answers at that address, as elsewhere: this host receives the key of the GitHub App.
+    - name: Expect the recorded host key
       ansible.builtin.known_hosts:
         name: "{{ ansible_host }}"
-        key: "{{ lookup('pipe', 'ssh-keyscan -q -T 5 -t ed25519 ' + ansible_host) }}"
+        key: "{{ ansible_host }} {{ neon_vm_host_key }}"
         state: present
       delegate_to: localhost
       become: false

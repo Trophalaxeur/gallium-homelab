@@ -38,6 +38,15 @@
     - neon_runner_research | length > 0
     - vault_neon_private_words | default([]) | length == 0
 
+- name: Say that nobody watches the heartbeat
+  ansible.builtin.debug:
+    msg: "WARNING: vault_kuma_push_neon is missing: Uptime Kuma will not see Neon stop (docs/neon.md)."
+  when: vault_kuma_push_neon is not defined
+
+- name: Check that no agent is at work
+  ansible.builtin.import_tasks: idle.yml
+  when: not ansible_check_mode
+
 - name: Install base packages for the runner VM
   ansible.builtin.apt:
     name:
@@ -356,6 +365,8 @@
         - neon-backup.timer
         - neon-usage.service
         - neon-usage.timer
+        - neon-check.service
+        - neon-check.timer
       notify: Restart Neon services
 
     - name: Disable and stop runner units in order
@@ -368,6 +379,7 @@
         - {unit: neon-dashboard.timer, enabled: false}
         - {unit: neon-backup.timer, enabled: false}
         - {unit: neon-usage.timer, enabled: false}
+        - {unit: neon-check.timer, enabled: false}
         - {unit: neon-controller.service, enabled: false}
         - {unit: neon-worker.socket, enabled: false}
         - {unit: neon-worker.service}
@@ -389,6 +401,7 @@
         - neon-dashboard.timer
         - neon-backup.timer
         - neon-usage.timer
+        - neon-check.timer
       when: neon_runner_start | bool
 
 # The packages and users it needs exist only after a real run.

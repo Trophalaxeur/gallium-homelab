@@ -5,6 +5,8 @@ adguard_ip: "192.168.1.53"
 thallium_ip: "192.168.1.20"
 neon_ip: "192.168.1.60"
 neon_vm_ip: "192.168.1.69"
+# Its SSH host key, compared with the console after a rebuild (docs/neon.md): it receives the key of the GitHub App.
+neon_vm_host_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG6J2kfucK9WvOKnUy2Oj04gU68+mxTw435+ZVh9foj"
 # Neon's read-only dashboard, and its applications below that name: AdGuard
 # rewrite → .69, palladium from outside, client certificate required.
 neon_dashboard_domain: "neon.flefevre.fr"

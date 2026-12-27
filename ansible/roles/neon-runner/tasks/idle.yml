@@ -1,0 +1,17 @@
+---
+# A restart kills the container of an agent at work: its turn is lost and has to be played again.
+- name: Look for an agent at work
+  ansible.builtin.shell:
+    cmd: |
+      uid=$(id -u neon-worker 2>/dev/null) && test -d "/run/user/$uid" || exit 0
+      runuser -u neon-worker -- env HOME=/var/lib/neon/worker XDG_RUNTIME_DIR="/run/user/$uid" podman ps --quiet
+    chdir: /
+  register: neon_runner_at_work
+  changed_when: false
+
+- name: Leave it alone
+  ansible.builtin.assert:
+    that: neon_runner_at_work.stdout | length == 0
+    fail_msg: An agent is at work on the VM. Try again later, or cut its turn with `-e neon_runner_force=true`.
+    quiet: true
+  when: not neon_runner_force | bool

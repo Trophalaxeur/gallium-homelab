@@ -55,7 +55,8 @@ Each apply follows a reviewed plan.
    check `https://192.168.1.32:8006` and `ssh root@192.168.1.32` from thallium; the NUC console is the fallback.
 2. VM: `scripts/tf.sh plan` must only add the VM and its firewall options, IPSets and rules. After the apply, compare
    the SSH host key printed on the VM console (Proxmox UI → 109 → Console) with the one `ssh debian@192.168.1.69`
-   offers.
+   offers, then record its ed25519 key as `neon_vm_host_key` in `ansible/group_vars/all/vars.yml`: `neon-runner.yml`
+   refuses any other one.
 3. DNS, backups, updates, from `ansible/`:
    `ansible-playbook playbook.yml --limit adguard` (rewrites),
    `ansible-playbook playbook.yml --limit proxmox` (PBS job with 109),
@@ -189,6 +190,8 @@ neon admin resume --reason "done"               # also clears a freeze, after jo
   and sends one mail. Nothing starts until the cause is fixed and `neon admin resume` is run.
 - **Unit failures.** Five controller failures in ten minutes, or a worker failure, start `neon-failure@<unit>`, which
   pushes `down` and mails.
+- **Daily check.** `neon-check.timer` alerts at 08:00 (Paris) when more than 80 % of the disk is used, or when the dashboard is more
+  than an hour old: `journalctl -u neon-check.service` says which.
 - **Usage mail.** `neon-usage.timer` mails every day at 07:00 (Paris) what the agents used the day before: tokens by request and by
   agent, what they would cost through the API (nothing is billed, the subscription is a flat price), share of the Codex quota split between
   Neon and the rest of the account, the last seven days. It replaces the mail of the old `neon` LXC, which only counted Multica.
@@ -232,6 +235,8 @@ DNS, one wildcard certificate on each of the two hosts, one Caddy site on each.
 - **A new version** is first started on empty data and visited like a person would. It replaces the version online only
   when these visits pass, and a version that does not start on the real data gives way to the former one, with the data
   as they were.
+- **Memory.** 512 MB per application, 1.5 GB for all of them with the visits (`MemoryMax` of `neon-apps.service`): beyond that the
+  kernel stops one of them, never the controller.
 - **Data** lives in `/var/lib/neon/apps/online/<name>/data`. Nothing removes it: to take an application down for good,
   do it by hand, after a look at what it holds. The PBS backup of the VM covers it.
 
@@ -332,7 +337,7 @@ vault_neon_private_words: [<first name>, <street>, <town>]
 ## Backup and restore
 
 `neon-backup.timer` copies the state every hour to `/var/lib/neon/control/backups` (one checked file each, 48 kept); a
-failure alerts like any other unit. The daily PBS backup of the VM holds these copies too, and the pictures of the reports
+failure alerts like any other unit. The role takes one more before it switches to a new release. The daily PBS backup of the VM holds these copies too, and the pictures of the reports
 (`/var/lib/neon/control/pictures`) and the text the agents received (`prompts`), which the hourly copy leaves out. To go back to one:
 
 ```bash
@@ -348,14 +353,14 @@ stories already merged and repeats nothing. If it stops on a pull request it doe
 ## Upgrade and rollback
 
 Bump `neon_runner_commit` and rerun `neon-runner.yml`: the role builds `/opt/neon/releases/<commit>` and a worker
-image tagged with the commit, then switches `/opt/neon/runner` and `worker.json` and restarts the services. Before an
-upgrade, wait until no worker container runs (`worker_podman ps`). Applications online are back within seconds of the
-restart. The role keeps the release it replaces, with its image, and removes the older ones: a rollback is the previous
-commit in the vars file. SQLite state, the simulated GitHub and the provider sessions are kept across both.
+image tagged with the commit, then copies the state, switches `/opt/neon/runner` and `worker.json` and restarts the services.
+It stops before it changes anything when an agent is at work, since the restart would cut its turn: try again later, or
+accept the loss with `-e neon_runner_force=true`. Applications online are back within seconds of the restart. The role keeps
+the release it replaces, with its image, and removes the older ones: a rollback is the previous commit in the vars file. SQLite state, the simulated GitHub and the provider sessions are kept across both.
 State migrations are one-way: once a release has moved the state to a newer schema (`PRAGMA user_version`), the
-releases before it cannot run on it. Before an upgrade that changes the schema, stop the controller and copy the state aside:
+releases before it cannot run on it, and going back needs the copy the role took just before the switch
+([Backup and restore](#backup-and-restore)). It leaves with the hourly ones after two days: keep it aside to have longer.
 
 ```bash
-sudo systemctl stop neon-controller.service
-sudo -u neon-control sh -c 'mkdir /var/lib/neon/control/before-schema-<n> && cp -a /var/lib/neon/control/state.sqlite* /var/lib/neon/control/before-schema-<n>/'
+sudo -u neon-control sh -c 'cd /var/lib/neon/control && mkdir before-schema-<n> && cp -p backups/state-<date>.sqlite3 before-schema-<n>/'
 ```

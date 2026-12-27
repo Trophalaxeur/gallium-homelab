@@ -140,7 +140,7 @@ palladium that the device is allowed; they come from a private CA:
   what makes revocation a file deletion.
 - **palladium's own certificate**: `/etc/caddy/mtls/gateway.pem`, shown to the neon VM only. The role makes it on palladium, and its
   key never leaves; `neon-runner.yml` reads the public half and trusts it on the VM. palladium itself does not accept it: it opens nothing
-  from outside. After a rebuild of palladium, run `neon-runner.yml` again.
+  from outside. After a rebuild of palladium, run `neon-runner.yml` again. It is valid ten years, until December 2036.
 - **Upstreams**: palladium reaches hassium, immich and the neon VM by IP, with the SNI and
   Host of the real name, so their own certificates still verify. The LXCs
   resolve through the Livebox, which knows only the public records — a lookup

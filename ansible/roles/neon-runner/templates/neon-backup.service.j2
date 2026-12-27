@@ -1,5 +1,7 @@
 [Unit]
 Description=Neon state backup
+# The role also starts it before a new release, even one that never ran.
+ConditionPathExists=/var/lib/neon/control/state.sqlite
 OnFailure=neon-failure@%n.service
 
 [Service]

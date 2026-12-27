@@ -22,6 +22,8 @@ neon_runner_node_sha256: "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66
 # The runner and the worker image are built on the VM from this commit.
 neon_runner_repo: "https://github.com/Trophalaxeur/neon-agents.git"
 neon_runner_commit: ""
+# true: do not wait for the agent at work, whose turn the restart then cuts.
+neon_runner_force: false
 
 # In sim and hybrid, the role creates the simulated repository at neon_runner_sim_path
 # from a runner seed (runner/fixtures/<seed>: recette = POC contract v1, shelf and

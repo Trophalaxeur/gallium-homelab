@@ -22,6 +22,8 @@ RestartSec=10s
 # DelegateSubgroup and the absence of mount sandboxing: see neon-worker.service.
 Delegate=yes
 DelegateSubgroup=main
+# All the applications together, on a VM of 4 GB: each has a limit of its own, their number has none.
+MemoryMax=1536M
 # The applications stop with the service, at once: most ignore SIGTERM. It starts them all again.
 KillMode=mixed
 

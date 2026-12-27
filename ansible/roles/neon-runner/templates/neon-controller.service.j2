@@ -23,6 +23,8 @@ Restart=on-failure
 # Restarts do not count as failures: OnFailure= alerts once, when they are exhausted.
 RestartMode=direct
 RestartSec=10s
+# Short of memory, the kernel takes an agent or an application first.
+OOMScoreAdjust=-500
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes

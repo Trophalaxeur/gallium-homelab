@@ -74,15 +74,6 @@
 - name: Remove the releases before the one in use
   ansible.builtin.import_tasks: prune.yml
 
-- name: Select the runner release
-  ansible.builtin.file:
-    src: "/opt/neon/releases/{{ neon_runner_commit }}"
-    dest: /opt/neon/runner
-    state: link
-    owner: root
-    group: root
-  notify: Restart Neon services
-
 - name: Check the subordinate ID allocations
   ansible.builtin.command:
     argv:
@@ -203,3 +194,29 @@
 - name: Record the browser image ID
   ansible.builtin.set_fact:
     neon_runner_browser_image_id: "sha256:{{ (neon_runner_browser_inspect.stdout | from_json | first).Id }}"
+
+# Last, once everything the release needs is there: a failure before this point leaves the services as they were, and no
+# timer runs the new code on the state of the old one.
+- name: Get ready to leave the release in use
+  when:
+    - neon_runner_in_use.stat.exists
+    - neon_runner_in_use.stat.lnk_source | basename != neon_runner_commit
+  block:
+    # The builds took minutes.
+    - name: Check again that no agent is at work
+      ansible.builtin.import_tasks: idle.yml
+
+    # The new release may move the state to a schema that the old one cannot read.
+    - name: Copy the state
+      ansible.builtin.systemd_service:
+        name: neon-backup.service
+        state: started
+
+- name: Select the runner release
+  ansible.builtin.file:
+    src: "/opt/neon/releases/{{ neon_runner_commit }}"
+    dest: /opt/neon/runner
+    state: link
+    owner: root
+    group: root
+  notify: Restart Neon services

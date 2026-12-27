@@ -1,0 +1,16 @@
+[Unit]
+Description=Neon daily check of the disk and the dashboard
+OnFailure=neon-failure@%n.service
+
+[Service]
+Type=oneshot
+User=neon-control
+Group=neon-control
+# The applications, their data and the images share one disk, and nothing removes an application.
+ExecStart=/bin/sh -c 'used=$$(df --output=pcent / | tr -dc 0-9); echo "Disk used: $$used %%"; test "$$used" -lt 80'
+# Its own unit runs every minute: an alert there would be a mail a minute.
+ExecStart=/bin/sh -c 'test -n "$$(find /var/lib/neon/dashboard/index.html -mmin -60)" || { echo "The dashboard is more than an hour old"; exit 1; }'
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict

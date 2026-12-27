@@ -46,7 +46,7 @@
 
 # Read access to the dashboard and nothing else of Neon's: not neon-control,
 # whose group also reads /etc/msmtprc and the runner config. A running Caddy
-# gets the new group at its next restart, which the certificate push does.
+# gets the new group at its next restart, which the first push of the certificate does.
 - name: Let Caddy read the dashboard
   ansible.builtin.user:
     name: caddy
