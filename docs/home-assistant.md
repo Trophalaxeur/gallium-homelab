@@ -29,7 +29,7 @@ none of them needs the Supervisor:
 |---|---|---|
 | Thermor Allure 4 towel rail (`LPOM TD1W`, built-in Wi-Fi) | Community integration [gduteil/cozytouch](https://github.com/gduteil/cozytouch), pinned by Ansible — **cloud only**. Not Overkiz: Wi-Fi-native Cozytouch devices live on Atlantic's Magellan API (`apis.groupe-atlantic.com`), which Overkiz does not cover. Local fallback: a fil-pilote module. See [the plan](thermor-allure-4-plan.md) | no |
 | Shelly plugs and switches | local integration, no cloud account | no |
-| Solar inverter | local API or Modbus TCP over the LAN | no |
+| SolarEdge SE6000H inverter + SE-MTR-3Y meter (Wi-Fi) | **Under evaluation**: core `solaredge_modbus` vs community [WillCodeForCats/solaredge-modbus-multi](https://github.com/WillCodeForCats/solaredge-modbus-multi) (pinned by Ansible for the comparison) — **local Modbus TCP**, no cloud. See [SolarEdge inverter](#solaredge-inverter) and [the plan](solaredge-integration-plan.md) | no |
 | Wallbox / EV | local API or vendor cloud | no |
 
 The two real costs of Container are priced and accepted:
@@ -128,6 +128,70 @@ include. There is none, so the editor cannot overwrite the repo — and creating
 an automation from the UI fails. That is deliberate. Adding
 `automation ui: !include automations.yaml` restores UI editing; the two keys
 coexist as long as their labels differ.
+
+## SolarEdge inverter
+
+**Under evaluation: no integration is chosen yet.** The
+[integration plan](solaredge-integration-plan.md) compares the core
+`solaredge_modbus` integration and the community `solaredge-modbus-multi`
+one after the other on this inverter (Phase 2), then keeps one. This section
+becomes the final design once that decision is recorded.
+
+| | |
+|---|---|
+| Inverter | SE6000H-RW000BEN4 (HD-Wave, SetApp, single-phase), firmware 0004.0023.0036 |
+| Meter | SE-MTR-3Y-400V-A (three-phase, Export+Import), on the inverter's RS485 |
+| Optimisers | 16 × S440 — not exposed over Modbus |
+| Address | `solaredge.lan` / `192.168.1.118`, Wi-Fi, MAC `84:D6:C5:41:15:6A` — DHCP-reserve it on the Livebox |
+| Modbus TCP | port 1502, unit id 1, SunSpec base 40000 (inverter, model 101), meter at 40121 (model 203) |
+
+**Modbus TCP was enabled without the installer.** It was off at first: 1502
+refused, 502 timed out. It was turned on in the inverter's local
+commissioning page (switch on **P** for under 5 s → Wi-Fi `SEDG-xxxxxxxx`,
+password on the side label → `http://172.16.0.1` → Site Communication → Modbus
+TCP). Only the Communication menu was touched — never the country/grid code or
+the power limits.
+
+Behaviour to know:
+
+- **One Modbus client at a time.** While HA is connected, any other client
+  (a test script, a second integration) fails or kicks HA off. Stop HA's
+  integration before debugging by hand. For the same reason there is **no
+  Uptime Kuma TCP check on port 1502**: the probe would take the slot.
+- **A firmware update can switch Modbus TCP off again**, and SolarEdge
+  support can update the firmware remotely. If every SolarEdge entity goes
+  unavailable after an update, re-check port 1502 first.
+- **Modbus over Wi-Fi** is supported since the 2022-09 firmware, but HA's
+  docs warn a future firmware may drop it and recommend Ethernet. The RJ45
+  socket is inside the inverter cover: wiring it is an electrician's job.
+- **Meter sign:** negative power = importing from the grid, positive = exporting.
+- **Read-only.** Every write entity (power limits, export limit, curtailment)
+  stays disabled, whichever integration runs: some settings go to flash.
+
+What the repository provides: `solaredge-modbus-multi` pinned by SHA
+(`solaredge_modbus_commit`), checked out by the `home-assistant` role and
+bind-mounted read-only, for the plan's Phase 2 window B only. The core
+integration ships with HA. If core wins, the checkout task, the mount and the
+`solaredge_modbus_*` variables are removed.
+
+Setup for the comparison (UI, stored in `.storage`), **one integration at a
+time**: delete the config entry of the previous window before adding the next.
+Both connect to the IP `192.168.1.118`, not to `solaredge.lan`, so polling
+does not depend on AdGuard. `solaredge.lan` is for humans.
+
+- Window A, core: *Settings → Devices & services → Add → SolarEdge Modbus*,
+  port 1502, device id 1. Leave every write entity disabled.
+- Window B, community: *… → Add → SolarEdge Modbus Multi*, port 1502, device
+  id 1, one inverter, **Modbus request timeout 10 s**, polling 10 s, power
+  control off.
+
+The Energy dashboard is wired only after the decision, on
+integration-neutral entity IDs (plan Phase 3), so a later switch of
+integration keeps the history.
+
+Panel-level data from the S440 optimisers is only available from the
+SolarEdge cloud portal (unofficial scraping integration). It waits for an
+owner check of the portal (plan D8).
 
 ## Networking
 

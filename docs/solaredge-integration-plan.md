@@ -71,15 +71,15 @@ power settings, and any work inside the inverter or the switchboard
   third-party software (`custom_components/solaredge_modbus_multi`).
 - Home Assistant is **HA Container** in LXC 107 `hassium` (192.168.1.66),
   Docker Compose, `network_mode: host`, no Supervisor, no HACS. Version
-  pinned by `homeassistant_version` (2026.11.1 at the time of writing).
+  pinned by `homeassistant_version` (2026.12.2 since 2026-12-14).
 - Integrations configured in the UI live in `.storage/`, not in Git; YAML
   lives in the private repo `hassium-automation`.
 - Community integrations follow the Cozytouch precedent: checked out at a
   pinned SHA by the `home-assistant` role, bind-mounted read-only.
 - Home Assistant's Python dependencies come from the image. Both candidates
-  run on `modbus-connection` / `tmodbus`, which the 2026.11.1 image ships
-  (4.12.7 / 1.1.0). Consequence: **an HA bump changes the Modbus stack under
-  a pinned community integration.** Pinning its SHA does not freeze its
+  run on `modbus-connection` / `tmodbus`, which the image ships (2026.11.1:
+  4.12.7 / 1.1.0; 2026.12.2: 4.12.8 / 1.1.0). Consequence: **an HA bump
+  changes the Modbus stack under a pinned community integration.** Pinning its SHA does not freeze its
   behaviour.
 
 ## Equipment
@@ -171,18 +171,20 @@ Collected on 2026-11-14. Each item names its source in [Sources](#sources).
 
 ## Repository state
 
-The pull request that introduced this plan also carries:
+Pull request #46 carries the code side, aligned with the decisions on
+2026-12-14. It is merged only after the Phase 2 decision (Phase 3):
 
-- `solaredge_ip` in `group_vars/all/vars.yml`, and the AdGuard rewrites
-  `solaredge.lan` / `solaredge.flefevre.fr`. **To amend**: drop
-  `solaredge.flefevre.fr` (D5).
+- `solaredge_ip` in `group_vars/all/vars.yml`, and the AdGuard rewrite
+  `solaredge.lan` only (D5: no `solaredge.flefevre.fr`).
 - `solaredge-modbus-multi` v4.0.13 pinned by SHA, checked out by the
   `home-assistant` role and bind-mounted read-only. It is needed for
   Phase 2 window B. **If core wins**, remove the checkout task, the mount and
-  the `solaredge_modbus_*` variables.
-- A "SolarEdge inverter" section in `docs/home-assistant.md`. **To amend**:
-  it currently presents the community integration as the decision. Mark it
-  as under evaluation until Phase 2 ends.
+  the `solaredge_modbus_*` variables. v4.0.15 is the latest stable release
+  on 2026-12-14: read its release notes before window B, and bump unless
+  they report a regression for this hardware.
+- A "SolarEdge inverter" section in `docs/home-assistant.md`, marked under
+  evaluation, with the setup of both windows (IP, 10 s timeout, write
+  entities off) and the Energy dashboard deferred to Phase 3.
 
 ## Phases
 
@@ -231,7 +233,7 @@ the core integration's zeroconf discovery may still probe the inverter
 
 | | Window A — core `solaredge_modbus` | Window B — `solaredge-modbus-multi` |
 |---|---|---|
-| Deploy | Nothing: shipped with HA 2026.11.1 | Deploy the PR's `home-assistant` role (vault needed). Merge only after the decision |
+| Deploy | Nothing: shipped with HA (2026.12.2) | Deploy the PR's `home-assistant` role (vault needed). Merge only after the decision |
 | Setup | UI, host `192.168.1.118`, port 1502, device id 1. Leave every write entity disabled | UI, same host/port/id, one inverter. **Modbus request timeout 10 s** (R4), polling 10 s, power control **off** |
 | Duration | 4 days, at least 3 evening and morning sleep transitions | same |
 | Firmware | record the inverter firmware at start and end | same |
