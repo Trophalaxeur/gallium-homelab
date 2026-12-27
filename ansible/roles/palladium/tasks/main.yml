@@ -1,7 +1,7 @@
 ---
 # palladium LXC (108) — the only internet-facing host. Caddy checks client
-# certificates (mTLS) in front of hassium and immich, and serves Immich share
-# links through immich-public-proxy (Docker Compose). Flows and procedures:
+# certificates (mTLS) in front of hassium, immich and Neon's applications, and
+# serves Immich share links through immich-public-proxy (Docker Compose). Flows and procedures:
 # docs/palladium.md.
 
 # --- Client certificates (mTLS) — checked first: Caddy cannot start without them
@@ -183,6 +183,32 @@
     group: caddy
     mode: "0640"
   notify: Reload caddy
+
+# The neon VM asks everyone for a client certificate, on the LAN too: this is
+# palladium's own. The key is born here and stays here, like the cert deploy
+# keys on adguard; neon-runner.yml reads the public half and trusts it on the
+# VM. A rebuilt palladium makes a new one: run neon-runner.yml again.
+- name: Generate palladium's own client certificate for the neon VM
+  ansible.builtin.command: >
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -noenc -sha256 -days 3650
+    -subj /CN=palladium
+    -addext basicConstraints=critical,CA:FALSE
+    -addext keyUsage=critical,digitalSignature
+    -addext extendedKeyUsage=clientAuth
+    -keyout {{ palladium_mtls_dir }}/gateway.key -out {{ palladium_mtls_dir }}/gateway.pem
+  args:
+    creates: "{{ palladium_mtls_dir }}/gateway.pem"
+  notify: Reload caddy
+
+- name: Let Caddy read palladium's own client certificate
+  ansible.builtin.file:
+    path: "{{ palladium_mtls_dir }}/{{ item }}"
+    owner: root
+    group: caddy
+    mode: "0640"
+  loop: [gateway.key, gateway.pem]
+  # Neither file exists yet in a check run before the first deployment.
+  when: not ansible_check_mode
 
 # `adapt`, not `validate`: it parses the Caddyfile (snippets, client_auth
 # subdirectives) without loading the certificates, which are still absent on a

@@ -1,0 +1,72 @@
+---
+# Kept: the release /opt/neon/runner still points at, and the new one. Nothing happens when the commit does not change,
+# so that a second run leaves the way back. Sources, release and worker image of a commit go together.
+- name: Read the release in use
+  ansible.builtin.stat:
+    path: /opt/neon/runner
+  register: neon_runner_in_use
+
+- name: Keep the release in use and the new one only
+  when:
+    - neon_runner_in_use.stat.exists
+    - neon_runner_in_use.stat.lnk_source | basename != neon_runner_commit
+  vars:
+    neon_runner_kept:
+      - "{{ neon_runner_commit }}"
+      - "{{ neon_runner_in_use.stat.lnk_source | basename }}"
+  block:
+    - name: List the releases and their sources
+      ansible.builtin.find:
+        paths: [/opt/neon/releases, /opt/neon/src]
+        file_type: directory
+        patterns: '^[a-f0-9]{40}$'
+        use_regex: true
+      register: neon_runner_releases
+
+    - name: Remove the old releases and their sources
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ neon_runner_releases.files | map(attribute='path') | reject('search', neon_runner_kept | join('|')) }}"
+
+    - name: Remove the old worker images
+      vars:
+        neon_runner_as_worker: >-
+          runuser -u neon-worker -- env HOME=/var/lib/neon/worker
+          XDG_RUNTIME_DIR=/run/user/{{ ansible_facts.getent_passwd['neon-worker'][1] }} podman
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          {{ neon_runner_as_worker }} images --format '{% raw %}{{.Repository}}:{{.Tag}}{% endraw %}' \
+            | awk '/^localhost\/neon-worker:/ && !/:({{ neon_runner_kept | map('truncate', 12, true, '', 0) | join('|') }})-/' \
+            | xargs --no-run-if-empty {{ neon_runner_as_worker }} image rm
+          {{ neon_runner_as_worker }} image prune --force
+        chdir: /
+        executable: /bin/bash
+      register: neon_runner_pruned
+      changed_when: neon_runner_pruned.stdout | length > 0
+
+    # Tagged after their Containerfile, which several releases may share and the oldest do not have. One that still runs an
+    # application stays.
+    - name: Remove the old browser images
+      vars:
+        neon_runner_podman: >-
+          runuser -u {{ item.user }} -- env HOME={{ item.home }}
+          XDG_RUNTIME_DIR=/run/user/{{ ansible_facts.getent_passwd[item.user][1] }} podman
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          cd /opt/neon/src
+          kept=$(for file in {{ neon_runner_kept | map('regex_replace', '$', '/runner/Containerfile.browser') | join(' ') }}; do
+            if [ -f "$file" ]; then sha256sum "$file"; fi
+          done | cut -c1-12 | paste -sd'|')
+          cd /
+          {{ neon_runner_podman }} images --filter containers=false --format '{% raw %}{{.Repository}}:{{.Tag}}{% endraw %}' \
+            | awk -v kept=":($kept)\$" '/^localhost\/neon-browser:/ && $0 !~ kept' \
+            | xargs --no-run-if-empty {{ neon_runner_podman }} image rm
+        executable: /bin/bash
+      loop:
+        - {user: neon-worker, home: /var/lib/neon/worker}
+        - {user: neon-apps, home: /var/lib/neon/apps}
+      register: neon_runner_browser_pruned
+      changed_when: neon_runner_browser_pruned.stdout | length > 0

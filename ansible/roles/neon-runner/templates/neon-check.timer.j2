@@ -1,0 +1,8 @@
+[Unit]
+Description=Check the disk and the dashboard of Neon every day
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 {{ neon_runner_timezone }}
+
+[Install]
+WantedBy=timers.target

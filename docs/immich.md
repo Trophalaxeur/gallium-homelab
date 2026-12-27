@@ -90,7 +90,7 @@ The homelab's reference TLS pattern, also used by
   `:2283` can't be hit directly from the LAN to bypass TLS). Caddy's
   `tls <cert> <key>` is explicit → no ACME plugin in Caddy.
 - **The cert is issued on the AdGuard LXC**, not here. AdGuard's `acme.sh` (with
-  the Online.net DNS key) issues `photos.flefevre.fr` (DNS-01, EC-256) and
+  the Online.net DNS key) issues `photos.flefevre.fr` (DNS-01, EC-384) and
   **pushes cert+key over SSH** to a locked-down `certdeploy` user here. The
   domain-wide Online.net key never lands on immich.
 - **Renewal is automatic:** AdGuard's daily `acme.sh --cron` re-runs the saved

@@ -1,0 +1,15 @@
+[Unit]
+Description=Neon failure alert for %i
+
+[Service]
+Type=oneshot
+# neon-control reads the alert settings and is the only user nftables lets reach Kuma.
+User=neon-control
+Group=neon-control
+WorkingDirectory=/opt/neon/runner
+Environment=HOME=/var/lib/neon/control
+ExecStart=/opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js admin alert --config /etc/neon/config.json --reason "%i failed"
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict

@@ -86,6 +86,25 @@ variable "neon_lxc_template" {
   default     = "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
 }
 
+# --- neon VM (replaces the neon LXC, see neon-vm.tf) ---
+
+variable "neon_vm_vmid" {
+  description = "VMID of the neon VM (Neon runner)"
+  type        = number
+  default     = 109
+}
+
+variable "neon_vm_ip" {
+  description = "Static IP of the neon VM"
+  type        = string
+  default     = "192.168.1.69"
+}
+
+variable "neon_vm_image_file_id" {
+  description = "Cloud image the neon VM disk is imported from (output debian_13_genericcloud_file_id of terraform/platform/)"
+  type        = string
+}
+
 # --- pbs ---
 
 variable "pbs_vmid" {

@@ -1,0 +1,30 @@
+{% set uid = ansible_facts.getent_passwd['neon-worker'][1] %}
+[Unit]
+Description=Neon rootless Podman worker
+After=network-online.target user@{{ uid }}.service
+Wants=network-online.target
+Requires=user@{{ uid }}.service
+OnFailure=neon-failure@%n.service
+
+[Service]
+Type=simple
+User=neon-worker
+Group=neon-worker
+SupplementaryGroups=neon-spool
+UMask=0077
+WorkingDirectory=/opt/neon/runner
+Environment=HOME=/var/lib/neon/worker
+Environment=XDG_RUNTIME_DIR=/run/user/{{ uid }}
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ uid }}/bus
+ExecStart=/opt/neon/node-v{{ neon_runner_node_version }}/bin/node /opt/neon/runner/dist/src/cli.js worker --config /etc/neon/worker.json
+Delegate=yes
+# The worker leaves the top of its cgroup to the containers: with a process in it, Podman cannot give them their own,
+# and runs them without their memory, CPU and process limits, and without a word.
+DelegateSubgroup=main
+# No mount sandboxing (PrivateTmp, ProtectSystem, ProtectHome): rootless Podman
+# keeps one pause process per user, created in the mount namespace of the first
+# podman call, and every later container and conmon of neon-worker runs in it.
+# Started from here, it would keep this unit's view: a private /tmp deleted on
+# restart breaks container networking (AppArmor "deleted entry"), a read-only /tmp
+# breaks conmon's console socket. Isolation comes from the dedicated user, rootless
+# Podman and the containers.

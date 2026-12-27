@@ -106,6 +106,8 @@
   args:
     creates: /root/.acme.sh/ca/acme-v02.api.letsencrypt.org/directory/account.json
 
+# EC-384: since 3.1.8, acme.sh refuses a new EC-256 key without --force, and
+# renewals move existing EC-256 certificates to EC-384 on their own.
 - name: Issue certificate for {{ adguard_domain }}
   ansible.builtin.command: >
     /root/.acme.sh/acme.sh --issue
@@ -113,7 +115,7 @@
     --dns dns_online
     --server letsencrypt
     --accountemail {{ acme_email }}
-    --keylength ec-256
+    --keylength ec-384
   environment:
     HOME: /root
     ONLINE_API_KEY: "{{ online_api_key }}"
