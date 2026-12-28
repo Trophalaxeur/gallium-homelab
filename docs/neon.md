@@ -356,7 +356,8 @@ Bump `neon_runner_commit` and rerun `neon-runner.yml`: the role builds `/opt/neo
 image tagged with the commit, then copies the state, switches `/opt/neon/runner` and `worker.json` and restarts the services.
 It stops before it changes anything when an agent is at work, since the restart would cut its turn: try again later, or
 accept the loss with `-e neon_runner_force=true`. Applications online are back within seconds of the restart. The role keeps
-the release it replaces, with its image, and removes the older ones: a rollback is the previous commit in the vars file. SQLite state, the simulated GitHub and the provider sessions are kept across both.
+the release it replaces, with its image, and removes the older ones: a rollback is the previous commit in the vars file, with the
+previous `neon_runner_policy_sha` when both changed together, since a release refuses a contract with a key it does not know. SQLite state, the simulated GitHub and the provider sessions are kept across both.
 State migrations are one-way: once a release has moved the state to a newer schema (`PRAGMA user_version`), the
 releases before it cannot run on it, and going back needs the copy the role took just before the switch
 ([Backup and restore](#backup-and-restore)). It leaves with the hourly ones after two days: keep it aside to have longer.

@@ -24,4 +24,5 @@ neon_runner_issue_numbers: []
 neon_runner_steering_issues:
   - { number: 1, lot: lot-pilote }
 # neon-agents commit the runner and the worker image are built from.
+# Before 3e01ee5, a release refuses the contract above: going back also needs neon_runner_policy_sha 1a9cc47bfb78f196b192da4c4f8493adf1301629.
 neon_runner_commit: "3e01ee5d6722d203cf3117cf498c13b5d6f5a215"
